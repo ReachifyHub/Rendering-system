@@ -416,7 +416,7 @@ def web():
         return {"ok": True}
 
     def iter_range(path: Path, start: int, end: int, chunk=1024 * 1024):
-    if(sigs[j.id]===sig)continue;   // don't touch unchanged cards (keeps video playing)
+    if(sigs[j.id]===sig)continue; 
         active = sum(1 for j in index if (jobs.get(j) or {}).get("status") in ACTIVE)
             raise HTTPException(404, "Video not found")
                 if p.exists():
