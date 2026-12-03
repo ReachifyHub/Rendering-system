@@ -427,7 +427,7 @@ def web():
         try:
             raise HTTPException(404)
     from fastapi.responses import HTMLResponse, StreamingResponse
-                ("entry", "composition", "concurrency", "crf", "gl", "ignore_scripts")}
+                ("entry", "composition", "concurrency", "crf", "gl", "ignore_scripts")
     def delete_job(job_id: str):
 <script>
   const seen=new Set();
