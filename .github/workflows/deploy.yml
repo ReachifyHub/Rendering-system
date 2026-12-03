@@ -1,0 +1,68 @@
+name: Deploy to Modal
+
+on:
+  push:
+    branches: [main]          # change to master if that's your default branch
+    # Optional: only deploy when the app actually changes
+    # paths:
+    #   - "app.py"
+    #   - "warmup/**"
+    #   - ".github/workflows/deploy.yml"
+  workflow_dispatch: {}        # adds a manual "Run workflow" button
+
+# Never run two deploys at the same time; let the running one finish
+concurrency:
+  group: deploy-modal
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy app.py
+    runs-on: ubuntu-latest
+    timeout-minutes: 30        # first build bakes node_modules + Chrome (~5-10 min)
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      # MODAL_ENVIRONMENT: main   # uncomment if you use multiple Modal environments
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Modal client
+        run: |
+          python -m pip install --upgrade pip
+          pip install modal
+
+      - name: Sanity-check repo layout
+        run: |
+          test -f app.py || { echo "::error::app.py not found at repo root"; exit 1; }
+          test -f warmup/package.json || { echo "::error::warmup/package.json missing (needed by copy_local_file)"; exit 1; }
+
+      - name: Deploy to Modal
+        shell: bash            # enables pipefail so a failed deploy fails the step
+        run: |
+          modal deploy app.py | tee deploy.log
+
+      - name: Show web URL in job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Modal deploy"
+            urls=$(grep -Eo 'https://[A-Za-z0-9.-]+\.modal\.run' deploy.log | sort -u || true)
+            if [ -n "$urls" ]; then
+              echo "$urls" | while read -r u; do echo "- [$u]($u)"; done
+            else
+              echo "No web URL found in deploy output (check logs)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
