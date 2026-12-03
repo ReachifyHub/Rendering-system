@@ -6,8 +6,6 @@ CLI test: modal run app.py --repo-url https://github.com/ReachifyHub/Video-rende
 
 Needs a local ./warmup/package.json (must list remotion + the deps you want baked in).
 """
-from __future__ import annotations
-
 import json
 import os
 import re
