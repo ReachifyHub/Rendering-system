@@ -47,7 +47,7 @@ RENDERER_DIR = APP_DIR / "renderer"
 # The entire renderer directory is copied into one known location and checked
 # during image build so a bad deployment fails before any job is accepted.
 renderer_image = (
-    modal.Image.from_registry("node:22-bookworm", add_python="3.12")
+    modal.Image.from_registry("public.ecr.aws/docker/library/node:22-bookworm", add_python="3.12")
     .apt_install(
         "ca-certificates",
         "curl",
