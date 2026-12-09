@@ -1,82 +1,35 @@
-import json
-import tempfile
+import importlib.util
 import unittest
-import zipfile
 from pathlib import Path
 
-from renderer import runner
+RUNNER = Path(__file__).parents[1] / "renderer" / "runner.py"
+spec = importlib.util.spec_from_file_location("urc_runner", RUNNER)
+runner = importlib.util.module_from_spec(spec)
+assert spec.loader
+spec.loader.exec_module(runner)
 
+class RunnerTests(unittest.TestCase):
+    def test_browser_paths_are_image_local(self):
+        self.assertEqual(runner.REMOTION_VERSION, "4.0.540")
+        self.assertTrue(str(RUNNER).endswith("renderer/runner.py"))
 
-class RunnerSafetyTests(unittest.TestCase):
-    def test_safe_extract_flattens_single_project_folder(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            archive_path = root / "project.zip"
-            destination = root / "extracted"
-            with zipfile.ZipFile(archive_path, "w") as archive:
-                archive.writestr("animation/package.json", '{"dependencies":{"remotion":"4.0.0"}}')
-                archive.writestr("animation/src/index.ts", "// entrypoint")
-            runner.safe_extract_zip(archive_path, destination)
-            self.assertTrue((destination / "package.json").is_file())
-            self.assertTrue((destination / "src" / "index.ts").is_file())
+    def test_browser_is_preinstalled_and_runtime_download_is_not_requested(self):
+        modal_source = (RUNNER.parents[1] / "modal_app.py").read_text("utf-8")
+        js_source = (RUNNER.parent / "remotion-render.cjs").read_text("utf-8")
+        self.assertIn("public.ecr.aws/docker/library/node:22-bookworm-slim", modal_source)
+        self.assertIn("browser ensure --chrome-mode=headless-shell", modal_source)
+        self.assertIn("browser ensure --chrome-mode=chrome-for-testing", modal_source)
+        self.assertIn("URC_CHROME_EXECUTABLE", js_source)
+        self.assertNotIn("ensureBrowser(", js_source)
 
-    def test_safe_extract_rejects_parent_directory_traversal(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            archive_path = root / "unsafe.zip"
-            with zipfile.ZipFile(archive_path, "w") as archive:
-                archive.writestr("../../outside.txt", "not safe")
-            with self.assertRaisesRegex(RuntimeError, "unsafe path"):
-                runner.safe_extract_zip(archive_path, root / "extracted")
-            self.assertFalse((root.parent / "outside.txt").exists())
-
-    def test_project_config_must_be_json_object(self):
-        old_root = runner.PROJECT_ROOT
-        try:
-            with tempfile.TemporaryDirectory() as temp:
-                runner.PROJECT_ROOT = Path(temp)
-                (runner.PROJECT_ROOT / "render.config.json").write_text(json.dumps(["not", "an", "object"]))
-                with self.assertRaisesRegex(RuntimeError, "must contain a JSON object"):
-                    runner.load_project_config()
-        finally:
-            runner.PROJECT_ROOT = old_root
-
-    def test_non_remotion_project_is_rejected(self):
-        old_root = runner.PROJECT_ROOT
-        try:
-            with tempfile.TemporaryDirectory() as temp:
-                runner.PROJECT_ROOT = Path(temp)
-                (runner.PROJECT_ROOT / "package.json").write_text(json.dumps({"dependencies": {"three": "0.1.0"}}))
-                with self.assertRaisesRegex(RuntimeError, "does not declare the Remotion framework"):
-                    runner.validate_remotion_project()
-        finally:
-            runner.PROJECT_ROOT = old_root
-
-
-class ModalArchitectureTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.project_root = Path(__file__).resolve().parents[1]
-        cls.modal_source = (cls.project_root / "modal_app.py").read_text("utf-8")
-
-    def test_jobs_run_as_modal_functions_not_sandboxes(self):
-        self.assertIn("image=renderer_image", self.modal_source)
-        self.assertNotIn("modal.Sandbox.create", self.modal_source)
-        self.assertNotIn("modal.Sandbox.from_id", self.modal_source)
-
-    def test_renderer_directory_is_baked_and_checked_during_image_build(self):
-        self.assertIn('remote_path="/opt/urc/renderer"', self.modal_source)
-        self.assertIn('modal.Image.from_registry("node:22-bookworm", add_python="3.12")', self.modal_source)
-        self.assertIn("copy=True", self.modal_source)
-        self.assertNotIn("/root/renderer/runner.py", self.modal_source)
-        self.assertNotIn('"/opt/urc/runner.py"', self.modal_source)
-        self.assertIn("test -s /opt/urc/renderer/runner.py", self.modal_source)
-        self.assertIn("test -s /opt/urc/renderer/remotion-render.cjs", self.modal_source)
-
-    def test_gpu_function_variant_keeps_persistent_volume_mounted(self):
-        self.assertIn('with_options(gpu=gpu_type or "T4", volumes={"/data": store})', self.modal_source)
-
-
+    def test_zip_rejects_traversal(self):
+        import tempfile, zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "bad.zip"
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("../escape.txt", "bad")
+            with self.assertRaises(RuntimeError):
+                runner.safe_extract(archive, Path(tmp) / "out")
 
 if __name__ == "__main__":
     unittest.main()

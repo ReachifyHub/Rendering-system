@@ -1,19 +1,14 @@
 {
-  "name": "urc-remotion-smoke-test",
+  "name": "urc-hello-remotion",
   "version": "1.0.0",
   "private": true,
-  "scripts": {
-    "render:local": "remotion render src/index.ts Main out.mp4"
-  },
+  "scripts": {"preview": "remotion studio src/index.jsx"},
   "dependencies": {
-    "@remotion/bundler": "4.0.497",
-    "@remotion/renderer": "4.0.497",
-    "remotion": "4.0.497",
+    "@remotion/bundler": "4.0.540",
+    "@remotion/cli": "4.0.540",
+    "@remotion/renderer": "4.0.540",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
-  },
-  "devDependencies": {
-    "@remotion/cli": "4.0.497",
-    "typescript": "5.7.3"
+    "react-dom": "18.3.1",
+    "remotion": "4.0.540"
   }
 }

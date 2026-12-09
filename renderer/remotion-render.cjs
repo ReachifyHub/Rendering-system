@@ -1,175 +1,73 @@
-#!/usr/bin/env node
 'use strict';
-
-const fs = require('node:fs');
 const path = require('node:path');
-const { createRequire } = require('node:module');
+const {createRequire} = require('node:module');
 
-const EVENT_PREFIX = 'URC_EVENT:';
+const [projectRootArg, entrypoint, requestedId, outputLocation, propsJson] = process.argv.slice(2);
+if (!projectRootArg || !entrypoint || !outputLocation) throw new Error('Missing Remotion render arguments');
+const projectRoot = path.resolve(projectRootArg);
+const projectRequire = createRequire(path.join(projectRoot, 'package.json'));
+const {bundle} = projectRequire('@remotion/bundler');
+const {getCompositions, renderMedia} = projectRequire('@remotion/renderer');
+const browserExecutable = process.env.URC_CHROME_EXECUTABLE;
+const expectedVersion = process.env.URC_REMOTION_VERSION;
+function findPackageVersion(name) {
+  const entry = projectRequire.resolve(name);
+  let dir = path.dirname(entry);
+  while (dir !== path.dirname(dir)) {
+    const candidate = path.join(dir, 'package.json');
+    try {
+      const pkg = require(candidate);
+      if (pkg.name === name) return pkg.version;
+    } catch (_) {}
+    dir = path.dirname(dir);
+  }
+  return null;
+}
+for (const name of ['remotion', '@remotion/bundler', '@remotion/renderer']) {
+  const actual = findPackageVersion(name);
+  if (actual !== expectedVersion) {
+    throw new Error(`${name} must be exactly ${expectedVersion} to use the preinstalled browser; found ${actual || 'not installed'}.`);
+  }
+}
+if (!browserExecutable) throw new Error('URC_CHROME_EXECUTABLE is not set; refusing runtime browser download');
+const renderOptions = JSON.parse(propsJson || '{}');
+const inputProps = renderOptions.inputProps || {};
 const emit = (stage, progress, message, extra = {}) => {
-  process.stdout.write(EVENT_PREFIX + JSON.stringify({ stage, progress, message, ...extra }) + '\n');
+  process.stdout.write('URC_EVENT:' + JSON.stringify({stage, progress, message, ...extra}) + '\n');
 };
 
-const main = async () => {
-  if (process.argv.length !== 4) {
-    throw new Error('Usage: remotion-render.cjs request.json output.mp4');
-  }
-  const request = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-  const outputLocation = path.resolve(process.argv[3]);
-  const projectRoot = path.resolve(request.project_root);
-  const projectRequire = createRequire(path.join(projectRoot, 'package.json'));
-
-  let bundle;
-  let getCompositions;
-  let ensureBrowser;
-  let renderMedia;
-  try {
-    ({ bundle } = projectRequire('@remotion/bundler'));
-    ({ getCompositions, ensureBrowser, renderMedia } = projectRequire('@remotion/renderer'));
-  } catch (error) {
-    throw new Error(
-      `Could not load the official Remotion APIs from this project's node_modules. ` +
-      `Install remotion, @remotion/bundler and @remotion/renderer at matching versions. ${error.message}`
-    );
-  }
-
-  const isGpu = request.compute === 'gpu';
-  const chromeMode = isGpu ? 'chrome-for-testing' : 'headless-shell';
-  const gl = request.gl_renderer || (isGpu ? 'angle-egl' : 'swangle');
-  const browser = await ensureBrowser({
-    chromeMode,
-    logLevel: 'warn',
-    onBrowserDownload: () => ({
-      version: null,
-      onProgress: ({ percent }) => {
-        const pct = percent == null ? 'downloading' : `${Math.round(percent * 100)}%`;
-        emit('Preparing Chromium', 9, `Preparing Remotion's Chromium browser (${pct})`);
-      },
-    }),
-  });
-
-  emit('Bundling Remotion project', 11, 'Bundling the Remotion composition');
-  const bundleDir = path.join(request.temp_root || '/tmp/urc', 'remotion-bundle');
-  fs.rmSync(bundleDir, { recursive: true, force: true });
-  const serveUrl = await bundle({
-    entryPoint: request.entrypoint,
-    outDir: bundleDir,
-    onProgress: (progress) => {
-      if (Number.isFinite(progress)) {
-        emit('Bundling Remotion project', 11, `Bundling project: ${Math.round(progress)}%`);
-      }
-    },
-  });
-
-  const inputProps = request.input_props || {};
-  const chromiumOptions = { gl };
-  emit('Inspecting composition', 12, 'Detecting composition metadata and native duration');
-  const compositions = await getCompositions({
-    serveUrl,
-    inputProps,
-    browserExecutable: browser.path,
-    chromiumOptions,
-    logLevel: 'warn',
-  });
-
-  if (!Array.isArray(compositions) || compositions.length === 0) {
-    throw new Error('No Remotion compositions were found. Register at least one <Composition> in your Remotion root.');
-  }
-
-  const requestedId = String(request.composition_id || '').trim();
+(async () => {
+  const entryPoint = path.resolve(projectRoot, entrypoint);
+  if (!entryPoint.startsWith(projectRoot + path.sep)) throw new Error('Entrypoint escapes project root');
+  const serveUrl = await bundle({entryPoint, onProgress: (p) => emit('Bundling Remotion project', 16 + Math.round(p * 8), `Bundling Remotion project (${Math.round(p * 100)}%)`)});
+  emit('Discovering compositions', 25, 'Reading composition metadata');
+  const compositions = await getCompositions(serveUrl, {inputProps, browserExecutable});
+  if (!compositions.length) throw new Error('No Remotion compositions were registered by the project');
   let composition;
-  if (requestedId) {
-    composition = compositions.find((item) => item.id === requestedId);
-    if (!composition) {
-      throw new Error(
-        `Composition '${requestedId}' was not found. Available composition IDs: ` +
-        compositions.map((item) => item.id).join(', ')
-      );
-    }
-  } else if (compositions.length === 1) {
-    composition = compositions[0];
-  } else {
-    throw new Error(
-      'This project has multiple Remotion compositions. Add remotion.composition_id to render.config.json. ' +
-      `Available IDs: ${compositions.map((item) => item.id).join(', ')}`
-    );
-  }
-
-  const width = request.width ?? composition.width;
-  const height = request.height ?? composition.height;
-  const fps = request.fps ?? composition.fps;
-  const durationSeconds = request.duration_seconds ?? request.config_duration_seconds;
-  let durationInFrames = request.duration_in_frames ?? composition.durationInFrames;
-  if (durationSeconds != null) {
-    durationInFrames = Math.round(Number(durationSeconds) * Number(fps));
-  }
-  if (![width, height, fps, durationInFrames].every((value) => Number.isFinite(Number(value)) && Number(value) > 0)) {
-    throw new Error('The selected Remotion composition returned invalid width, height, FPS or duration metadata.');
-  }
-  if (width > 3840 || height > 2160 || fps > 120 || durationInFrames / fps > 86_400) {
-    throw new Error('The requested output exceeds the service limits (3840×2160, 120 FPS, 24 hours per job).');
-  }
-
-  const resolvedComposition = {
-    ...composition,
-    width: Number(width),
-    height: Number(height),
-    fps: Number(fps),
-    durationInFrames: Math.round(Number(durationInFrames)),
-  };
-  const resolvedDuration = resolvedComposition.durationInFrames / resolvedComposition.fps;
-  emit(
-    'Composition ready',
-    14,
-    `Selected '${composition.id}' · ${width}×${height} · ${fps} FPS · ${resolvedDuration.toFixed(2)} seconds`,
-    {
-      engine: 'remotion',
-      composition_id: composition.id,
-      width: Number(width),
-      height: Number(height),
-      fps: Number(fps),
-      duration_seconds: resolvedDuration,
-      duration_frames: resolvedComposition.durationInFrames,
-    },
-  );
-
-  const concurrency = Number(request.concurrency) > 0 ? Number(request.concurrency) : undefined;
-  await renderMedia({
-    composition: resolvedComposition,
-    serveUrl,
-    codec: 'h264',
-    outputLocation,
-    inputProps,
-    browserExecutable: browser.path,
-    chromeMode,
-    chromiumOptions,
-    hardwareAcceleration: isGpu ? 'if-possible' : 'disable',
-    pixelFormat: 'yuv420p',
-    x264Preset: 'veryfast',
-    logLevel: 'info',
-    ...(concurrency ? { concurrency } : {}),
-    onStart: ({ frameCount, resolvedConcurrency }) => {
-      emit('Rendering frames', 15, `Rendering ${frameCount.toLocaleString()} frames with concurrency ${resolvedConcurrency}`,
-        { frame_count: frameCount, composition_id: composition.id });
-    },
-    onProgress: ({ progress, renderedFrames, encodedFrames, stitchStage }) => {
-      const pct = 15 + Math.min(75, Math.round(Math.max(0, Math.min(1, progress)) * 75));
-      const stage = stitchStage === 'encoding' ? 'Encoding video' :
-        stitchStage === 'muxing' ? 'Finalizing audio and video' : 'Rendering frames';
-      const detail = stitchStage === 'encoding'
-        ? `Encoded ${Number(encodedFrames || 0).toLocaleString()} frames`
-        : `Rendered ${Number(renderedFrames || 0).toLocaleString()} frames`;
-      emit(stage, pct, `${detail} · ${Math.round(progress * 100)}%`);
-    },
+  if (requestedId) composition = compositions.find((item) => item.id === requestedId);
+  else if (compositions.length === 1) composition = compositions[0];
+  else throw new Error(`Project has ${compositions.length} compositions. Set remotion.composition_id in render.config.json.`);
+  if (!composition) throw new Error(`Composition '${requestedId}' was not found. Available: ${compositions.map((c) => c.id).join(', ')}`);
+  const fps = Number(renderOptions.fps || composition.fps);
+  const width = Number(renderOptions.width || composition.width);
+  const height = Number(renderOptions.height || composition.height);
+  const durationInFrames = renderOptions.duration_in_frames
+    ? Math.max(1, Math.round(Number(renderOptions.duration_in_frames)))
+    : renderOptions.duration_seconds
+      ? Math.max(1, Math.round(Number(renderOptions.duration_seconds) * fps))
+      : composition.durationInFrames;
+  composition = {...composition, fps, width, height, durationInFrames};
+  emit('Rendering composition', 30, `Rendering ${composition.id}: ${composition.width}x${composition.height}, ${fps} FPS, ${durationInFrames} frames`, {
+    composition_id: composition.id, width: composition.width, height: composition.height, fps,
+    duration_seconds: durationInFrames / fps, duration_frames: durationInFrames, frame_count: durationInFrames
   });
-
-  if (!fs.existsSync(outputLocation) || fs.statSync(outputLocation).size <= 0) {
-    throw new Error('Remotion finished without creating a non-empty output video.');
-  }
-  emit('Remotion render complete', 91, 'Remotion finished encoding the MP4.');
-};
-
-main().catch((error) => {
-  process.stderr.write(`RENDER_ERROR: ${error && error.stack ? error.stack : String(error)}\n`);
-  process.exitCode = 1;
-});
+  const compute = process.env.URC_COMPUTE || 'cpu';
+  await renderMedia({
+    composition, serveUrl, codec: 'h264', outputLocation, inputProps,
+    browserExecutable,
+    hardwareAcceleration: compute === 'gpu' ? 'if-possible' : 'disable',
+    chromiumOptions: { gl: compute === 'gpu' ? 'angle-egl' : 'swangle', disableWebSecurity: false },
+    onProgress: ({progress}) => emit('Rendering composition', 30 + Math.floor(progress * 60), `Rendered ${Math.round(progress * 100)}%`)
+  });
+  emit('Render encoded', 92, 'Remotion finished encoding the MP4');
+})().catch((error) => { console.error(error && error.stack ? error.stack : error); process.exitCode = 1; });

@@ -9,10 +9,11 @@ There is one project-rendering pipeline:
 1. Upload a ZIP or submit a public GitHub HTTPS URL.
 2. URC starts a dedicated Modal Function invocation using the renderer image and the requested CPU/GPU configuration.
 3. The worker extracts/clones the project and installs its npm dependencies.
-4. The worker bundles the Remotion composition with `@remotion/bundler`.
-5. It inspects the registered compositions with `@remotion/renderer`, automatically selecting the only composition when there is one. For projects with multiple compositions, the project must specify `composition_id` in `render.config.json`.
-6. `@remotion/renderer` renders and encodes the MP4. Remotion uses FFmpeg internally for encoding; URC does not run user-defined FFmpeg commands as a separate engine.
-7. The finished MP4 is copied atomically into the persistent Modal Volume. The uploaded ZIP and temporary worker directory are deleted when the invocation finishes.
+4. The renderer image is built from the Node.js 22 Bookworm image mirrored on Amazon ECR Public (not Docker Hub), installs the Linux browser libraries, and preinstalls both Remotion Chrome Headless Shell (CPU) and Chrome for Testing (GPU) for the pinned Remotion 4.0.540 runtime. These browser binaries are reused by render jobs; jobs do not download Chromium at startup.
+5. The worker bundles the Remotion composition with `@remotion/bundler`.
+6. It inspects the registered compositions with `@remotion/renderer`, automatically selecting the only composition when there is one. For projects with multiple compositions, the project must specify `composition_id` in `render.config.json`.
+7. `@remotion/renderer` renders and encodes the MP4. Remotion uses FFmpeg internally for encoding; URC does not run user-defined FFmpeg commands as a separate engine.
+8. The finished MP4 is copied atomically into the persistent Modal Volume. The uploaded ZIP and temporary worker directory are deleted when the invocation finishes.
 
 **Important:** Every submitted project must be a Remotion project. URC does not execute arbitrary HTML/Three.js projects or raw FFmpeg command files as standalone render engines. Those animations must be authored or adapted into a Remotion composition first. For 3D work, use React Three Fiber with `@remotion/three` and its `<ThreeCanvas>` component; see [Remotion's Three.js documentation](https://www.remotion.dev/docs/three). A raw Three.js `requestAnimationFrame` scene or an FFmpeg filter script cannot be automatically converted just by uploading it.
 
@@ -25,6 +26,11 @@ universal-render-cloud/
 ├── renderer/
 │   ├── runner.py
 │   └── remotion-render.cjs
+├── examples/hello-remotion/
+│   ├── package.json
+│   ├── render.config.json
+│   └── src/index.jsx
+├── tests/test_runner.py
 ├── web/
 │   └── index.html
 ├── REMOTION_PROJECT_SPEC.md
@@ -36,7 +42,7 @@ universal-render-cloud/
 A submitted project should contain:
 
 - `package.json` and an npm lockfile (`package-lock.json` recommended).
-- `remotion`, `@remotion/bundler`, and `@remotion/renderer` installed (Remotion 4.0.497 or newer). Keep all `remotion` and `@remotion/*` package versions exactly aligned (do not use mismatched versions).
+- `remotion`, `@remotion/bundler`, and `@remotion/renderer` installed at exactly `4.0.540`. URC's browser is preinstalled for this version; projects using another Remotion version are rejected with a clear error rather than triggering a runtime browser download.
 - A Remotion entry point, normally `src/index.ts`, which calls `registerRoot()`.
 - At least one `<Composition>` registered in the Remotion root.
 - All local assets included in the ZIP/repository, normally under `public/` and referenced using `staticFile()`.
@@ -116,7 +122,7 @@ Push the repository to the `main` branch. GitHub Actions will:
 3. Install the pinned root `requirements.txt` file (Modal SDK `1.7.0`).
 4. Verify both renderer scripts exist and print their SHA-256 hashes.
 5. Compile-check the Python files, run the unit/architecture tests, and validate the Remotion helper.
-6. Run `modal deploy modal_app.py`. During the Modal Image build, the full renderer directory is copied to `/opt/urc/renderer` and both scripts are checked and compiled inside the built image before rendering Functions are deployed.
+6. Run `modal deploy modal_app.py`. During the Modal Image build, the Node 22 Bookworm base is pulled from Amazon ECR Public, the renderer directory is copied to `/opt/urc/renderer`, pinned Remotion 4.0.540 packages and both browser modes are installed, and image-layer checks verify the browser executables and renderer scripts before deployment.
 
 You can also run the workflow manually from the GitHub Actions tab, or deploy locally:
 
@@ -129,8 +135,8 @@ The deploy output contains the dashboard URL. Open it and sign in using the `URC
 
 ## CPU and GPU rendering
 
-- CPU jobs use a Modal Function with 4 CPU cores and 8 GiB memory, then Remotion uses its software rendering/encoding path.
-- GPU jobs request the selected Modal GPU. Remotion uses Chromium's GPU-capable browser mode and requests hardware encoding when available (`if-possible`). If a compatible hardware encoder is unavailable, Remotion can fall back to software encoding.
+- CPU jobs use a Modal Function with 4 CPU cores and 8 GiB memory, using the preinstalled Chrome Headless Shell and software rendering/encoding path.
+- GPU jobs request the selected Modal GPU. Remotion uses the preinstalled Chrome for Testing browser mode and requests hardware encoding when available (`if-possible`). If a compatible hardware encoder is unavailable, Remotion can fall back to software encoding.
 - A GPU reservation does not guarantee that every effect or every part of a composition runs faster. The largest gains are usually in GPU-accelerated 3D/WebGL rendering and supported video encoding paths.
 - Actual GPU types and capacity depend on the Modal workspace and region.
 
@@ -138,7 +144,7 @@ A Modal Function invocation has a configured 24-hour timeout in this starter dep
 
 ## Storage and cleanup
 
-A Modal Volume named `urc-render-store` is mounted at `/data` in both the dashboard and rendering Function containers.
+A Modal Volume named `urc-render-store` is mounted at `/data` in both the dashboard and rendering Function containers. CPU workers use the base Function configuration; GPU workers use `Function.with_options()` and explicitly remount the same Volume because dynamic options replace the Function's volume configuration.
 
 For each render:
 

@@ -1,5 +1,5 @@
 {
   "remotion": {
-    "entrypoint": "src/index.ts"
+    "entrypoint": "src/index.jsx"
   }
 }

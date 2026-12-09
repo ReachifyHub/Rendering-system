@@ -5,7 +5,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,11 +17,10 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 APP_NAME = "universal-render-cloud"
-APP_DIR = Path(__file__).resolve().parent
 DATA_ROOT = Path("/data")
 JOBS_ROOT = DATA_ROOT / "jobs"
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # 1 GiB; adjust to your Modal/web upload limits.
-MAX_DURATION_SECONDS = 86_400  # One Modal Function invocation is capped at 24 hours.
+MAX_DURATION_SECONDS = 86_400  # Modal Function invocation timeout ceiling.
 VALID_GPUS = {"T4", "L4", "A10G", "A100", "H100"}
 
 app = modal.App(APP_NAME)
@@ -31,74 +29,49 @@ auth_secret = modal.Secret.from_name("urc-dashboard-auth", required_keys=["URC_A
 
 api_image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("modal==1.7.0", "fastapi>=0.115,<1", "python-multipart>=0.0.20")
+    .pip_install("modal==1.7.0", "fastapi>=0.115,<1", "python-multipart>=0.0.20", "pydantic>=2,<3")
     .run_commands("mkdir -p /opt/urc/web")
     .add_local_file(
-        str(APP_DIR / "web" / "index.html"),
+        str(Path(__file__).parent / "web" / "index.html"),
         remote_path="/opt/urc/web/index.html",
     )
 )
 
 # One project renderer: the official Remotion Node.js renderer. FFmpeg is used
 # internally by Remotion for media encoding; there is no separate FFmpeg job path.
-RENDERER_DIR = APP_DIR / "renderer"
+REMOTION_VERSION = "4.0.540"
 
-# The rendering worker is a normal Modal Function image, not a Modal Sandbox.
-# The entire renderer directory is copied into one known location and checked
-# during image build so a bad deployment fails before any job is accepted.
 renderer_image = (
-    modal.Image.from_registry("node:22-bookworm", add_python="3.12")
+    # ECR Public mirror avoids Docker Hub anonymous pull-rate limits.
+    modal.Image.from_registry("public.ecr.aws/docker/library/node:22-bookworm-slim", add_python="3.12")
+    .pip_install("modal==1.7.0", "fastapi>=0.115,<1", "python-multipart>=0.0.20", "pydantic>=2,<3")
     .apt_install(
-        "ca-certificates",
-        "curl",
-        "git",
-        "build-essential",
-        "unzip",
-        "xz-utils",
-        "libnss3",
-        "libglib2.0-0",
-        "libgtk-3-0",
-        "libdbus-1-3",
-        "libx11-6",
-        "libx11-xcb1",
-        "libxcb1",
-        "libxext6",
-        "libxrender1",
-        "libxi6",
-        "libxtst6",
-        "libxss1",
-        "libatk1.0-0",
-        "libatk-bridge2.0-0",
-        "libcups2",
-        "libxkbcommon0",
-        "libxcomposite1",
-        "libxdamage1",
-        "libxfixes3",
-        "libxrandr2",
-        "libgbm1",
-        "libasound2",
-        "libpango-1.0-0",
-        "libcairo2",
-        "libatspi2.0-0",
-        "libdrm2",
-        "libxshmfence1",
-        "fonts-liberation",
-        "fonts-noto-color-emoji",
-    )
-    .pip_install("modal==1.7.0", "fastapi>=0.115,<1", "python-multipart>=0.0.20")
-    .run_commands("mkdir -p /opt/urc /workspace")
-    .add_local_dir(
-        str(RENDERER_DIR),
-        remote_path="/opt/urc/renderer",
-        copy=True,
-        ignore=["__pycache__", "*.pyc"],
+        "ca-certificates", "curl", "git", "build-essential", "unzip", "xz-utils",
+        "libnss3", "libdbus-1-3", "libatk1.0-0", "libgbm-dev", "libasound2",
+        "libxrandr2", "libxkbcommon-dev", "libxfixes3", "libxcomposite1",
+        "libxdamage1", "libatk-bridge2.0-0", "libpango-1.0-0", "libcairo2",
+        "libcups2", "libglib2.0-0", "libgtk-3-0", "libx11-6", "libx11-xcb1",
+        "libxcb1", "libxext6", "libxrender1", "libxi6", "libxtst6", "libxss1",
+        "libxkbcommon0", "libgbm1", "libatspi2.0-0", "libdrm2", "libxshmfence1",
+        "fonts-liberation", "fonts-noto-color-emoji",
     )
     .run_commands(
-        "test -s /opt/urc/renderer/runner.py",
-        "test -s /opt/urc/renderer/remotion-render.cjs",
-        "python -m py_compile /opt/urc/renderer/runner.py",
+        "mkdir -p /opt/urc/renderer /opt/urc/remotion-runtime /workspace",
+        f"npm install --prefix /opt/urc/remotion-runtime --no-audit --no-fund --no-save remotion@{REMOTION_VERSION} @remotion/cli@{REMOTION_VERSION} @remotion/renderer@{REMOTION_VERSION} @remotion/bundler@{REMOTION_VERSION}",
+        # Preinstall both modes: headless-shell for CPU and Chrome for Testing for GPU.
+        f"cd /opt/urc/remotion-runtime && npx remotion browser ensure --chrome-mode=headless-shell --log=info",
+        f"cd /opt/urc/remotion-runtime && npx remotion browser ensure --chrome-mode=chrome-for-testing --log=info",
+        "test -d /opt/urc/remotion-runtime/node_modules/.remotion",
+        "find /opt/urc/remotion-runtime/node_modules/.remotion -type f -perm /111 -print | grep -E '/(chrome-headless-shell(-linux64)?|chrome)$' | grep -q .",
+    )
+    .add_local_dir(
+        str(Path(__file__).parent / "renderer"),
+        remote_path="/opt/urc/renderer",
+        copy=True,
+    )
+    .run_commands(
+        "test -s /opt/urc/renderer/runner.py && test -s /opt/urc/renderer/remotion-render.cjs && python3 -m py_compile /opt/urc/renderer/runner.py",
         "node --check /opt/urc/renderer/remotion-render.cjs",
-        "sha256sum /opt/urc/renderer/runner.py /opt/urc/renderer/remotion-render.cjs",
     )
 )
 
@@ -179,7 +152,7 @@ def validate_repo_url(repo_url: str) -> str:
         or parsed.query
         or parsed.fragment
     ):
-        raise HTTPException(status_code=400, detail="For this first release, enter a public GitHub HTTPS repository URL.")
+        raise HTTPException(status_code=400, detail="Enter a public GitHub HTTPS repository URL; private repositories are not supported yet.")
     parts = [part for part in parsed.path.strip("/").split("/") if part]
     if len(parts) != 2 or any(part in {".", ".."} for part in parts):
         raise HTTPException(status_code=400, detail="Repository URL must look like https://github.com/owner/repository")
@@ -246,7 +219,6 @@ async def new_job(
         "logs": [],
         "output_ready": False,
         "download_url": None,
-        "function_call_id": None,
         "cancel_requested": False,
         "error": None,
     }
@@ -346,9 +318,11 @@ async def upload_job(
             raise HTTPException(status_code=400, detail="The uploaded file is not a valid ZIP archive")
         job["upload_bytes"] = bytes_written
         await write_job_async(job)
-        await dispatch_render_job(job["id"], job["compute"], job.get("gpu_type"))
-        await store.reload.aio()
-        job = read_job(job["id"])
+        if compute == "gpu":
+            worker = run_job.with_options(volumes={"/data": store}, gpu=job.get("gpu_type") or "T4")
+            await worker.spawn.aio(job["id"])
+        else:
+            await run_job.spawn.aio(job["id"])
         return {"job": job}
     except Exception:
         shutil.rmtree(job_dir(job["id"]), ignore_errors=True)
@@ -392,9 +366,11 @@ async def create_repo_job(
     job["repo_url"] = repo_url
     job["branch"] = branch or None
     await write_job_async(job)
-    await dispatch_render_job(job["id"], job["compute"], job.get("gpu_type"))
-    await store.reload.aio()
-    job = read_job(job["id"])
+    if job["compute"] == "gpu":
+        worker = run_job.with_options(volumes={"/data": store}, gpu=job.get("gpu_type") or "T4")
+        await worker.spawn.aio(job["id"])
+    else:
+        await run_job.spawn.aio(job["id"])
     return {"job": job}
 
 
@@ -404,34 +380,11 @@ async def cancel_job(job_id: str, _: None = Depends(require_auth)) -> dict[str, 
     job = read_job(job_id)
     if job.get("status") in {"completed", "failed", "cancelled"}:
         return {"job": job}
-
     job["cancel_requested"] = True
     job["status"] = "cancelling"
     job["stage"] = "Cancelling"
     job["message"] = "Cancellation requested"
     await write_job_async(job)
-
-    function_call_id = job.get("function_call_id")
-    if function_call_id:
-        try:
-            function_call = modal.FunctionCall.from_id(function_call_id)
-            await function_call.cancel.aio(terminate_containers=True)
-            await store.reload.aio()
-            job = read_job(job_id)
-            job.update(
-                status="cancelled",
-                stage="Cancelled",
-                message="Render cancelled",
-                function_call_id=None,
-            )
-            (job_dir(job_id) / "source.zip").unlink(missing_ok=True)
-            (job_dir(job_id) / "output.mp4.partial").unlink(missing_ok=True)
-            await write_job_async(job)
-        except Exception as exc:
-            await store.reload.aio()
-            job = read_job(job_id)
-            append_log(job, f"Cancel request warning: {type(exc).__name__}: {exc}")
-            await write_job_async(job)
     return {"job": job}
 
 
@@ -481,248 +434,142 @@ def append_log(job: dict[str, Any], line: str) -> None:
     job["logs"] = logs[-160:]
 
 
-def transfer_output_to_volume(local_output: Path, job_id: str) -> Path:
-    """Copy a completed local render into the persistent Volume atomically."""
-    if not local_output.is_file() or local_output.stat().st_size <= 0:
-        raise RuntimeError("Renderer finished without creating a non-empty output.mp4")
-
-    destination = job_dir(job_id) / "output.mp4"
-    temporary_output = destination.with_suffix(".mp4.partial")
-    temporary_output.unlink(missing_ok=True)
-    try:
-        with local_output.open("rb") as source, temporary_output.open("wb") as target:
-            shutil.copyfileobj(source, target, length=4 * 1024 * 1024)
-        if temporary_output.stat().st_size != local_output.stat().st_size:
-            raise RuntimeError("Output copy to persistent storage was incomplete")
-        temporary_output.replace(destination)
-        store.commit()
-    except Exception:
-        temporary_output.unlink(missing_ok=True)
-        raise
-    return destination
-
-
-async def dispatch_render_job(job_id: str, compute: str, gpu_type: str | None) -> None:
-    """Spawn the Remotion Function with the requested per-invocation hardware."""
-    worker = run_job
-    if compute == "gpu":
-        worker = worker.with_options(gpu=gpu_type or "T4", volumes={"/data": store})
-    function_call = await worker.spawn.aio(job_id)
-    await store.reload.aio()
-    current = read_job(job_id)
-    if current.get("status") not in {"completed", "failed", "cancelled"}:
-        current["function_call_id"] = function_call.object_id
-        await write_job_async(current)
-
-
 @app.function(
     image=renderer_image,
     volumes={"/data": store},
+    timeout=24 * 60 * 60,
     cpu=4,
     memory=8192,
-    timeout=24 * 60 * 60,
-    max_containers=10,
+    max_containers=4,
 )
 def run_job(job_id: str) -> None:
-    """Run one Remotion project inside a dedicated Modal Function container."""
+    """Render directly in a disposable Modal Function container; no Sandbox API."""
+    import selectors
+    import subprocess
+    import time
+
     store.reload()
     job = read_job(job_id)
-    work_root = Path("/tmp/urc-jobs") / job_id
-    source_copy = work_root / "source.zip"
-    request_path = work_root / "request.json"
-    local_output = work_root / "output.mp4"
-    process: subprocess.Popen[str] | None = None
-
+    workspace = Path("/tmp") / f"urc-{job_id}"
+    output = workspace / "output.mp4"
+    process = None
     try:
-        if job.get("cancel_requested"):
-            raise RuntimeError("Render cancelled by user")
-
-        shutil.rmtree(work_root, ignore_errors=True)
-        work_root.mkdir(parents=True, exist_ok=True)
-        temp_root = work_root / "temp"
-        workspace = work_root / "workspace"
+        shutil.rmtree(workspace, ignore_errors=True)
         workspace.mkdir(parents=True, exist_ok=True)
-
-        update_job(
-            job_id,
-            status="preparing",
-            stage="Preparing project",
-            progress=2,
-            message="Starting a dedicated Remotion rendering worker",
-        )
-
+        update_job(job_id, status="preparing", stage="Preparing worker", progress=3,
+                   message="Starting the Remotion rendering Function")
         if job["source_type"] == "zip":
-            volume_zip = job_dir(job_id) / "source.zip"
-            if not volume_zip.is_file():
+            source = job_dir(job_id) / "source.zip"
+            if not source.is_file():
                 raise RuntimeError("Uploaded ZIP file is missing from persistent storage")
-            shutil.copy2(volume_zip, source_copy)
-
+            shutil.copy2(source, workspace / "source.zip")
         request = {
-            "job_id": job_id,
-            "source_type": job["source_type"],
-            "source_zip_path": str(source_copy) if job["source_type"] == "zip" else None,
-            "repo_url": job.get("repo_url"),
-            "branch": job.get("branch"),
-            "engine": "remotion",
-            "compute": job["compute"],
-            "gpu_type": job.get("gpu_type"),
-            "width": job["width"],
-            "height": job["height"],
-            "fps": job["fps"],
+            "job_id": job_id, "source_type": job["source_type"],
+            "repo_url": job.get("repo_url"), "branch": job.get("branch"),
+            "engine": "remotion", "compute": job["compute"],
+            "gpu_type": job.get("gpu_type"), "width": job.get("width"),
+            "height": job.get("height"), "fps": job.get("fps"),
             "duration_seconds": job.get("requested_duration_seconds"),
-            "temp_root": str(temp_root),
+            "source_zip": str(workspace / "source.zip"),
+            "workspace": str(workspace), "output": str(output),
         }
+        request_path = workspace / "request.json"
         request_path.write_text(json.dumps(request), "utf-8")
-        update_job(
-            job_id,
-            status="rendering",
-            stage="Preparing Remotion project",
-            progress=6,
-            message="Checking dependencies and preparing the Remotion renderer",
-        )
-
-        worker_script = Path("/opt/urc/renderer/runner.py")
-        helper_script = Path("/opt/urc/renderer/remotion-render.cjs")
-        if not worker_script.is_file() or worker_script.stat().st_size == 0:
-            raise RuntimeError(f"Renderer worker file is missing from the deployed Function image: {worker_script}")
-        if not helper_script.is_file() or helper_script.stat().st_size == 0:
-            raise RuntimeError(f"Remotion helper is missing from the deployed Function image: {helper_script}")
-
-        worker_env = os.environ.copy()
-        worker_env.update(
-            {
-                "URC_WORKSPACE": str(workspace),
-                "URC_TEMP_ROOT": str(temp_root),
-                "URC_OUTPUT_FILE": str(local_output),
-                "URC_REQUEST_FILE": str(request_path),
-            }
-        )
+        update_job(job_id, status="rendering", stage="Preparing project", progress=5,
+                   message="Extracting project and checking Remotion dependencies")
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        env["NODE_OPTIONS"] = "--unhandled-rejections=strict"
+        env["URC_COMPUTE"] = job["compute"]
         process = subprocess.Popen(
-            ["python", str(worker_script), str(request_path)],
-            cwd=workspace,
-            env=worker_env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
+            ["python3", "-u", "/opt/urc/renderer/runner.py", str(request_path)],
+            cwd=str(workspace), env=env, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, bufsize=1,
         )
-        if process.stdout is None:
-            raise RuntimeError("Could not capture renderer output")
-
-        current = read_job(job_id)
-        pending_logs: list[str] = []
-        for line in process.stdout:
-            line = line.rstrip("\n")
-            if line.startswith("URC_EVENT:"):
-                try:
-                    event_data = json.loads(line[len("URC_EVENT:") :])
-                    store.reload()
-                    current = read_job(job_id)
-                    for pending_line in pending_logs:
-                        append_log(current, pending_line)
-                    pending_logs.clear()
-                    if current.get("cancel_requested"):
-                        process.terminate()
-                        raise RuntimeError("Render cancelled by user")
-                    current.update(
-                        status="rendering",
-                        stage=event_data.get("stage", current.get("stage", "Rendering")),
-                        progress=max(6, min(92, int(event_data.get("progress", current.get("progress", 6))))),
-                        message=event_data.get("message", current.get("message", "Rendering")),
-                    )
-                    if event_data.get("engine"):
-                        current["detected_engine"] = event_data["engine"]
-                    for metadata_key in ("composition_id", "width", "height", "fps", "duration_seconds", "duration_frames", "frame_count"):
-                        if event_data.get(metadata_key) is not None:
-                            current[metadata_key] = event_data[metadata_key]
-                    if event_data.get("log"):
-                        append_log(current, str(event_data["log"]))
-                    write_job(current)
-                except RuntimeError:
-                    if process.poll() is None:
-                        process.terminate()
-                    raise
-                except Exception as exc:
-                    current = read_job(job_id)
-                    append_log(current, f"Progress event warning: {exc}")
-                    write_job(current)
-            elif line.strip():
-                pending_logs.append(line)
-                if len(pending_logs) >= 8:
-                    store.reload()
-                    current = read_job(job_id)
-                    for pending_line in pending_logs:
-                        append_log(current, pending_line)
-                    pending_logs.clear()
-                    write_job(current)
-
-        if pending_logs:
+        selector = selectors.DefaultSelector()
+        assert process.stdout is not None
+        selector.register(process.stdout, selectors.EVENT_READ)
+        last_commit = time.monotonic()
+        pending = []
+        while process.poll() is None or selector.get_map():
             store.reload()
             current = read_job(job_id)
-            for pending_line in pending_logs:
-                append_log(current, pending_line)
-            write_job(current)
-
+            if current.get("cancel_requested") and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                raise RuntimeError("Render cancelled by user")
+            events = selector.select(timeout=1.0)
+            for key, _ in events:
+                line = key.fileobj.readline()
+                if line == "":
+                    selector.unregister(key.fileobj)
+                    continue
+                line = line.rstrip("\n")
+                if line.startswith("URC_EVENT:"):
+                    try:
+                        event = json.loads(line[len("URC_EVENT:"):])
+                        current.update(
+                            status="rendering",
+                            stage=event.get("stage", current.get("stage", "Rendering")),
+                            progress=max(5, min(92, int(event.get("progress", current.get("progress", 5))))),
+                            message=event.get("message", current.get("message", "Rendering")),
+                        )
+                        for k in ("composition_id", "width", "height", "fps", "duration_seconds", "duration_frames", "frame_count"):
+                            if event.get(k) is not None:
+                                current[k] = event[k]
+                        if event.get("log"):
+                            append_log(current, str(event["log"]))
+                    except Exception as exc:
+                        append_log(current, f"Progress event parse warning: {exc}")
+                elif line.strip():
+                    print(f"[{job_id[:8]}] {line}", flush=True)
+                    append_log(current, line)
+                write_job(current)
+                last_commit = time.monotonic()
+            if time.monotonic() - last_commit > 5:
+                write_job(current)
+                last_commit = time.monotonic()
         return_code = process.wait()
         store.reload()
-        job = read_job(job_id)
-        if job.get("cancel_requested"):
+        current = read_job(job_id)
+        if current.get("cancel_requested"):
             raise RuntimeError("Render cancelled by user")
         if return_code != 0:
-            details = "\n".join(job.get("logs", [])[-12:])
-            raise RuntimeError(f"Renderer exited with code {return_code}. {details}")
-
-        update_job(
-            job_id,
-            stage="Saving output",
-            message="Copying the finished video into persistent storage",
-            progress=95,
-        )
-        destination = transfer_output_to_volume(local_output, job_id)
-        store.reload()
-        job = read_job(job_id)
-        if job.get("cancel_requested"):
-            destination.unlink(missing_ok=True)
-            store.commit()
-            raise RuntimeError("Render cancelled by user")
-        update_job(
-            job_id,
-            status="completed",
-            stage="Completed",
-            progress=100,
-            message="Video rendered and stored in persistent storage.",
-            output_ready=True,
-            download_url=f"/api/jobs/{job_id}/download",
-            output_bytes=destination.stat().st_size,
-            function_call_id=None,
-        )
+            raise RuntimeError(f"Renderer exited with code {return_code}. " + "\n".join(current.get("logs", [])[-12:]))
+        if not output.is_file() or output.stat().st_size <= 0:
+            raise RuntimeError("Renderer finished without producing a non-empty MP4")
+        update_job(job_id, stage="Saving output", progress=95,
+                   message="Saving the finished MP4 to persistent storage")
+        destination = job_dir(job_id) / "output.mp4"
+        partial = destination.with_suffix(".mp4.partial")
+        shutil.copyfile(output, partial)
+        partial.replace(destination)
+        store.commit()
+        update_job(job_id, status="completed", stage="Completed", progress=100,
+                   message="Video rendered and saved to persistent storage", output_ready=True,
+                   download_url=f"/api/jobs/{job_id}/download", output_bytes=destination.stat().st_size)
     except Exception as exc:
-        if process is not None and process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
         store.reload()
         try:
             current = read_job(job_id)
         except HTTPException:
             current = {"id": job_id, "logs": []}
         cancelled = current.get("cancel_requested") or "cancelled" in str(exc).lower()
-        current.update(
-            status="cancelled" if cancelled else "failed",
-            stage="Cancelled" if cancelled else "Failed",
-            message="Render cancelled" if cancelled else "Rendering failed",
-            error=str(exc)[:3000],
-            function_call_id=None,
-        )
+        current.update(status="cancelled" if cancelled else "failed",
+                       stage="Cancelled" if cancelled else "Failed",
+                       message="Render cancelled" if cancelled else "Rendering failed",
+                       error=str(exc)[:3000])
         append_log(current, str(exc))
-        (job_dir(job_id) / "output.mp4.partial").unlink(missing_ok=True)
         write_job(current)
     finally:
-        shutil.rmtree(work_root, ignore_errors=True)
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
+        shutil.rmtree(workspace, ignore_errors=True)
         try:
-            store.reload()
             source_zip = job_dir(job_id) / "source.zip"
             source_zip.unlink(missing_ok=True)
             current = read_job(job_id)

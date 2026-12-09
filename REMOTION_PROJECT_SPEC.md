@@ -35,7 +35,7 @@ Declare these packages in `package.json`:
 - `react`
 - `react-dom`
 
-Use Remotion 4.0.497 or newer. All `remotion` and `@remotion/*` packages must use the same exact Remotion version. Add `@remotion/three`, `three` and `@react-three/fiber` when using 3D. Add `@remotion/cli` when a local CLI workflow is also desired.
+Use Remotion 4.0.540 exactly. URC preinstalls the matching Chrome binaries into its Modal image; projects using another Remotion version are rejected instead of downloading a browser at runtime. All `remotion` and `@remotion/*` packages must use the same exact version. Add `@remotion/three`, `three` and `@react-three/fiber` when using 3D. Add `@remotion/cli` when a local CLI workflow is also desired.
 
 ## Animation implementation rules
 
