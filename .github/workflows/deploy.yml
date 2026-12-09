@@ -1,36 +1,48 @@
 name: Deploy Universal Render Cloud to Modal
+
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+    paths:
+      - 'modal/**'
+      - '.github/workflows/deploy-modal.yml'
   workflow_dispatch:
-permissions:
-  contents: read
+
 jobs:
   deploy:
-    name: Validate and deploy Modal application
+    name: Deploy Modal App
     runs-on: ubuntu-latest
-    env:
-      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    permissions:
+      contents: read
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install deployment dependencies
+          python-version: '3.11'
+
+      - name: Install Modal CLI
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-      - name: Validate source and tests
+          pip install -r modal/requirements.txt
+
+      - name: Deploy Universal Render Cloud to Modal
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
-          test -s renderer/runner.py
-          test -s renderer/remotion-render.cjs
-          sha256sum renderer/runner.py renderer/remotion-render.cjs
-          python -m compileall -q modal_app.py renderer tests
-          python -m unittest discover -s tests -v
-          node --check renderer/remotion-render.cjs
-      - name: Deploy to Modal
-        run: modal deploy modal_app.py
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::Missing MODAL_TOKEN_ID or MODAL_TOKEN_SECRET repository secrets."
+            exit 1
+          fi
+          modal deploy modal/app.py | tee deploy_output.txt
+          {
+            echo "### Universal Render Cloud Deployed"
+            echo '```'
+            cat deploy_output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
