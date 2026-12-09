@@ -10,617 +10,175 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <style>
-      :root {
-        --bg-canvas: #090d16;
-        --bg-surface: #111827;
-        --bg-elevated: #162032;
-        --bg-input: #0b1220;
-        --border-subtle: #1f2937;
-        --border-strong: #334155;
-        --text-primary: #f1f5f9;
-        --text-secondary: #94a3b8;
-        --text-muted: #64748b;
-        --accent: #38bdf8;
-        --accent-hover: #0ea5e9;
-        --accent-fg: #031525;
-        --success: #10b981;
-        --warning: #f59e0b;
-        --danger: #ef4444;
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+      @theme {
         --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
         --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
       }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background: var(--bg-canvas);
-        color: var(--text-primary);
-        font-family: var(--font-sans);
-        -webkit-font-smoothing: antialiased;
-        line-height: 1.5;
-      }
-
-      .mono {
-        font-family: var(--font-mono);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .topbar {
-        border-bottom: 1px solid var(--border-subtle);
-        background: var(--bg-surface);
-        padding: 14px 24px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-
-      .brand-mark {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        background: var(--accent);
-        color: var(--accent-fg);
-        display: grid;
-        place-items: center;
-        font-weight: 700;
-        font-size: 13px;
-        font-family: var(--font-mono);
-      }
-
-      .brand-title {
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-      }
-
-      .brand-sub {
-        font-size: 12px;
-        color: var(--text-secondary);
-      }
-
-      .topbar-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .shell {
-        max-width: 1440px;
-        margin: 0 auto;
-        padding: 24px;
-        display: grid;
-        grid-template-columns: 430px minmax(0, 1fr);
-        gap: 20px;
-        align-items: start;
-      }
-
-      @media (max-width: 1080px) {
-        .shell {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .panel {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 10px;
-        overflow: hidden;
-      }
-
-      .panel-header {
-        padding: 16px 20px;
-        border-bottom: 1px solid var(--border-subtle);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-      }
-
-      .panel-title {
-        font-size: 14px;
-        font-weight: 600;
-        margin: 0;
-      }
-
-      .panel-body {
-        padding: 20px;
-      }
-
-      .tabs {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        background: var(--bg-input);
-        padding: 4px;
-        border-radius: 8px;
-        border: 1px solid var(--border-subtle);
-        margin-bottom: 18px;
-      }
-
-      .tab-btn {
-        border: 0;
-        background: transparent;
-        color: var(--text-secondary);
-        font-family: var(--font-sans);
-        font-size: 13px;
-        font-weight: 600;
-        padding: 9px 12px;
-        border-radius: 6px;
-        cursor: pointer;
-        transition: background 0.15s ease, color 0.15s ease;
-      }
-
-      .tab-btn.active {
-        background: var(--bg-elevated);
-        color: var(--text-primary);
-        border: 1px solid var(--border-strong);
-      }
-
-      .field {
-        margin-bottom: 14px;
-      }
-
-      .field-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-      }
-
-      label {
-        display: block;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--text-secondary);
-        margin-bottom: 6px;
-      }
-
-      input[type='text'],
-      input[type='url'],
-      input[type='password'],
-      select,
-      textarea {
-        width: 100%;
-        background: var(--bg-input);
-        color: var(--text-primary);
-        border: 1px solid var(--border-subtle);
-        border-radius: 7px;
-        padding: 9px 11px;
-        font-size: 13px;
-        font-family: var(--font-sans);
-        outline: none;
-        transition: border-color 0.15s ease;
-      }
-
-      textarea {
-        font-family: var(--font-mono);
-        font-size: 12px;
-        resize: vertical;
-        min-height: 68px;
-      }
-
-      input:focus,
-      select:focus,
-      textarea:focus {
-        border-color: var(--accent);
-      }
-
-      .dropzone {
-        border: 1.5px dashed var(--border-strong);
-        background: var(--bg-input);
-        border-radius: 8px;
-        padding: 24px 16px;
-        text-align: center;
-        cursor: pointer;
-        transition: border-color 0.15s ease, background 0.15s ease;
-      }
-
-      .dropzone.dragover {
-        border-color: var(--accent);
-        background: rgba(56, 189, 248, 0.06);
-      }
-
-      .dropzone-title {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--text-primary);
-        margin-bottom: 4px;
-      }
-
-      .dropzone-sub {
-        font-size: 12px;
-        color: var(--text-secondary);
-      }
-
-      .file-chip {
-        margin-top: 10px;
-        padding: 8px 10px;
-        border-radius: 6px;
-        background: var(--bg-elevated);
-        border: 1px solid var(--border-strong);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-size: 12px;
-      }
-
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        border-radius: 7px;
-        border: 1px solid transparent;
-        padding: 10px 16px;
-        font-family: var(--font-sans);
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-        text-decoration: none;
-        transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-      }
-
-      .btn:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-
-      .btn-primary {
-        width: 100%;
-        background: var(--accent);
-        color: var(--accent-fg);
-      }
-
-      .btn-primary:hover:not(:disabled) {
-        background: var(--accent-hover);
-      }
-
-      .btn-secondary {
-        background: var(--bg-elevated);
-        border-color: var(--border-strong);
-        color: var(--text-primary);
-        padding: 7px 12px;
-        font-size: 12px;
-      }
-
-      .btn-secondary:hover:not(:disabled) {
-        border-color: var(--accent);
-      }
-
-      .btn-danger {
-        background: rgba(239, 68, 68, 0.1);
-        border-color: rgba(239, 68, 68, 0.35);
-        color: #fca5a5;
-        padding: 7px 12px;
-        font-size: 12px;
-      }
-
-      .alert {
-        margin-top: 12px;
-        padding: 10px 12px;
-        border-radius: 7px;
-        font-size: 12px;
-        border: 1px solid rgba(239, 68, 68, 0.4);
-        background: rgba(239, 68, 68, 0.1);
-        color: #fecaca;
-      }
-
-      .progress-track {
-        height: 7px;
-        width: 100%;
-        border-radius: 999px;
-        background: var(--bg-input);
-        border: 1px solid var(--border-subtle);
-        overflow: hidden;
-      }
-
-      .progress-fill {
-        height: 100%;
-        background: var(--accent);
-        transition: width 0.25s ease;
-      }
-
-      .progress-fill.completed {
-        background: var(--success);
-      }
-
-      .progress-fill.failed {
-        background: var(--danger);
-      }
-
-      .workspace-col {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-      }
-
-      .jobs-list {
-        display: flex;
-        flex-direction: column;
-      }
-
-      .job-row {
-        padding: 14px 20px;
-        border-bottom: 1px solid var(--border-subtle);
-        display: grid;
-        grid-template-columns: minmax(0, 1.5fr) 120px 140px 100px;
-        gap: 14px;
-        align-items: center;
-        cursor: pointer;
-        transition: background 0.12s ease;
-      }
-
-      @media (max-width: 760px) {
-        .job-row {
-          grid-template-columns: 1fr;
-          gap: 8px;
-        }
-      }
-
-      .job-row:last-child {
-        border-bottom: 0;
-      }
-
-      .job-row:hover {
-        background: rgba(255, 255, 255, 0.02);
-      }
-
-      .job-row.selected {
-        background: var(--bg-elevated);
-      }
-
-      .job-name {
-        font-size: 13px;
-        font-weight: 600;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .job-meta {
-        font-size: 12px;
-        color: var(--text-secondary);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .status-text {
-        font-size: 12px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-
-      .status-queued {
-        color: var(--text-secondary);
-      }
-      .status-running {
-        color: var(--accent);
-      }
-      .status-completed {
-        color: var(--success);
-      }
-      .status-failed {
-        color: var(--danger);
-      }
-
-      .inspector-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 320px;
-        gap: 20px;
-      }
-
-      @media (max-width: 1220px) {
-        .inspector-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .stats-strip {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 10px;
-        margin: 16px 0;
-      }
-
-      @media (max-width: 720px) {
-        .stats-strip {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      .stat-box {
-        background: var(--bg-input);
-        border: 1px solid var(--border-subtle);
-        border-radius: 7px;
-        padding: 10px 12px;
-      }
-
-      .stat-label {
-        font-size: 11px;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .stat-value {
-        margin-top: 3px;
-        font-size: 13px;
-        font-weight: 600;
-      }
-
-      .log-box {
-        background: var(--bg-input);
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        padding: 12px;
-        height: 230px;
-        overflow: auto;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        line-height: 1.55;
-        color: #cbd5e1;
-        white-space: pre-wrap;
-        word-break: break-word;
-      }
-
-      .video-frame {
-        background: #03050a;
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .video-frame video {
-        width: 100%;
-        max-height: 440px;
-        background: #000;
-        display: block;
-      }
-
-      .video-placeholder {
-        padding: 48px 16px;
-        text-align: center;
-        color: var(--text-muted);
-        font-size: 12px;
-      }
-
-      .contract-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-        font-size: 12px;
-        color: var(--text-secondary);
-      }
-
-      @media (max-width: 760px) {
-        .contract-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .code-block {
-        background: var(--bg-input);
-        border: 1px solid var(--border-subtle);
-        border-radius: 7px;
-        padding: 12px;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        color: #e2e8f0;
-        overflow-x: auto;
-        margin: 8px 0 0;
-        white-space: pre;
-      }
-
-      .empty-state {
-        padding: 40px 20px;
-        text-align: center;
-        color: var(--text-muted);
-        font-size: 13px;
-      }
-
-      .hidden {
-        display: none !important;
-      }
     </style>
   </head>
-  <body>
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">URC</div>
+  <body class="min-h-screen bg-[#090d16] font-sans text-slate-100 antialiased selection:bg-sky-400/20 selection:text-sky-200">
+    <!-- Top Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-[#111827] px-6 py-3.5">
+      <div class="flex items-center gap-3">
+        <div class="grid h-8 w-8 place-items-center rounded-lg bg-sky-400 font-mono text-[13px] font-bold text-slate-950">
+          URC
+        </div>
         <div>
-          <div class="brand-title">Universal Render Cloud</div>
-          <div class="brand-sub">Modal Remotion Renderer — @remotion/renderer on NVIDIA T4 GPU &amp; CPU</div>
+          <h1 class="text-[15px] font-bold tracking-tight text-slate-100">Universal Render Cloud</h1>
+          <p class="text-xs text-slate-400">Modal Remotion Renderer — @remotion/renderer on NVIDIA T4 GPU &amp; CPU</p>
         </div>
       </div>
-      <div class="topbar-actions">
-        <div id="tokenBox" class="hidden" style="display: flex; align-items: center; gap: 6px">
+
+      <div class="flex items-center gap-2.5">
+        <div id="tokenBox" class="hidden items-center gap-1.5 [&:not(.hidden)]:flex">
           <input
             id="tokenInput"
             type="password"
             placeholder="URC Access Token"
-            style="width: 180px; padding: 6px 10px; font-size: 12px"
+            class="w-44 rounded-md border border-slate-700 bg-[#0b1220] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-400"
           />
-          <button id="saveTokenBtn" class="btn btn-secondary" type="button">Save</button>
+          <button
+            id="saveTokenBtn"
+            type="button"
+            class="cursor-pointer rounded-md border border-slate-700 bg-[#162032] px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-400"
+          >
+            Save
+          </button>
         </div>
-        <button id="tokenBtn" class="btn btn-secondary hidden" type="button">Access Token</button>
-        <button id="refreshBtn" class="btn btn-secondary" type="button">Refresh Queue</button>
+        <button
+          id="tokenBtn"
+          type="button"
+          class="hidden cursor-pointer rounded-md border border-slate-700 bg-[#162032] px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-400"
+        >
+          Access Token
+        </button>
+        <button
+          id="refreshBtn"
+          type="button"
+          class="cursor-pointer rounded-md border border-slate-700 bg-[#162032] px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-400"
+        >
+          Refresh Queue
+        </button>
       </div>
     </header>
 
-    <main class="shell">
+    <!-- Main Shell -->
+    <main class="mx-auto grid max-w-[1440px] grid-cols-1 items-start gap-5 p-6 lg:grid-cols-[430px_minmax(0,1fr)]">
       <!-- Left Column: Job Submission -->
-      <section class="panel">
-        <div class="panel-header">
-          <h2 class="panel-title">New Render Job</h2>
-          <span class="mono" style="font-size: 11px; color: var(--text-muted)">H.264 MP4</span>
+      <section class="overflow-hidden rounded-[10px] border border-slate-800 bg-[#111827]">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <h2 class="text-sm font-semibold text-slate-100">New Render Job</h2>
+          <span class="font-mono text-[11px] tabular-nums text-slate-500">H.264 MP4</span>
         </div>
-        <div class="panel-body">
-          <div class="tabs" role="tablist">
-            <button id="tabZip" class="tab-btn active" type="button" data-mode="zip">Project ZIP</button>
-            <button id="tabGithub" class="tab-btn" type="button" data-mode="github">GitHub Repo</button>
+
+        <div class="p-5">
+          <!-- Mode Switcher -->
+          <div class="mb-4.5 grid grid-cols-2 gap-1.5 rounded-lg border border-slate-800 bg-[#0b1220] p-1" role="tablist">
+            <button
+              id="tabZip"
+              type="button"
+              data-mode="zip"
+              class="cursor-pointer rounded-md border border-slate-700 bg-[#162032] px-3 py-2 text-[13px] font-semibold text-slate-100 transition"
+            >
+              Project ZIP
+            </button>
+            <button
+              id="tabGithub"
+              type="button"
+              data-mode="github"
+              class="cursor-pointer rounded-md border border-transparent bg-transparent px-3 py-2 text-[13px] font-semibold text-slate-400 transition hover:text-slate-200"
+            >
+              GitHub Repo
+            </button>
           </div>
 
-          <form id="renderForm">
+          <form id="renderForm" class="space-y-3.5">
             <!-- ZIP Input -->
             <div id="zipSection">
-              <div class="field">
-                <label for="zipInput">Remotion Project Archive (.zip)</label>
-                <div id="dropzone" class="dropzone" tabindex="0">
-                  <div class="dropzone-title">Drop your project .zip here or click to browse</div>
-                  <div class="dropzone-sub">Include package.json, render.config.json, public/ and src/ (max 250 MB)</div>
-                  <input id="zipInput" type="file" accept=".zip,application/zip" class="hidden" />
+              <label for="zipInput" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                Remotion Project Archive (.zip)
+              </label>
+              <div
+                id="dropzone"
+                tabindex="0"
+                class="cursor-pointer rounded-lg border border-dashed border-slate-700 bg-[#0b1220] px-4 py-6 text-center transition hover:border-sky-400/70 focus:border-sky-400 focus:outline-none"
+              >
+                <div class="mb-1 text-[13px] font-semibold text-slate-100">
+                  Drop your project .zip here or click to browse
                 </div>
-                <div id="selectedFileChip" class="file-chip hidden">
-                  <span id="selectedFileName" class="mono"></span>
-                  <button id="clearFileBtn" class="btn btn-secondary" type="button" style="padding: 3px 8px">Clear</button>
+                <div class="text-xs text-slate-400">
+                  Include package.json, render.config.json, public/ and src/ (max 250 MB)
                 </div>
+                <input id="zipInput" type="file" accept=".zip,application/zip" class="hidden" />
+              </div>
+
+              <div
+                id="selectedFileChip"
+                class="mt-2.5 hidden items-center justify-between gap-2 rounded-md border border-slate-700 bg-[#162032] px-2.5 py-2 text-xs [&:not(.hidden)]:flex"
+              >
+                <span id="selectedFileName" class="truncate font-mono tabular-nums text-slate-200"></span>
+                <button
+                  id="clearFileBtn"
+                  type="button"
+                  class="shrink-0 cursor-pointer rounded border border-slate-700 bg-[#0b1220] px-2 py-0.5 text-xs font-semibold text-slate-200 transition hover:border-sky-400"
+                >
+                  Clear
+                </button>
               </div>
             </div>
 
             <!-- GitHub Input -->
-            <div id="githubSection" class="hidden">
-              <div class="field">
-                <label for="repoUrl">GitHub Repository URL (Public HTTPS)</label>
+            <div id="githubSection" class="hidden space-y-3.5">
+              <div>
+                <label for="repoUrl" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                  GitHub Repository URL (Public HTTPS)
+                </label>
                 <input
                   id="repoUrl"
                   type="url"
                   placeholder="https://github.com/username/remotion-project"
                   autocomplete="off"
+                  class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400"
                 />
               </div>
-              <div class="field">
-                <label for="repoBranch">Branch (Optional)</label>
-                <input id="repoBranch" type="text" placeholder="main" autocomplete="off" />
+              <div>
+                <label for="repoBranch" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                  Branch (Optional)
+                </label>
+                <input
+                  id="repoBranch"
+                  type="text"
+                  placeholder="main"
+                  autocomplete="off"
+                  class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400"
+                />
               </div>
             </div>
 
             <!-- Shared Options -->
-            <div class="field-row">
-              <div class="field">
-                <label for="computeTarget">Compute Engine</label>
-                <select id="computeTarget">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="computeTarget" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                  Compute Engine
+                </label>
+                <select
+                  id="computeTarget"
+                  class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-2.5 py-2 text-[13px] text-slate-100 outline-none transition focus:border-sky-400"
+                >
                   <option value="gpu" selected>Modal GPU (NVIDIA T4)</option>
                   <option value="cpu">Modal CPU (8 vCPU)</option>
                 </select>
               </div>
-              <div class="field">
-                <label for="fpsOverride">Frame Rate</label>
-                <select id="fpsOverride">
+              <div>
+                <label for="fpsOverride" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                  Frame Rate
+                </label>
+                <select
+                  id="fpsOverride"
+                  class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-2.5 py-2 text-[13px] text-slate-100 outline-none transition focus:border-sky-400"
+                >
                   <option value="0" selected>Composition Native</option>
                   <option value="30">30 FPS</option>
                   <option value="60">60 FPS</option>
@@ -629,14 +187,27 @@
               </div>
             </div>
 
-            <div class="field-row">
-              <div class="field">
-                <label for="compositionId">Composition ID (Optional)</label>
-                <input id="compositionId" type="text" placeholder="Auto from render.config.json" autocomplete="off" />
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="compositionId" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                  Composition ID (Optional)
+                </label>
+                <input
+                  id="compositionId"
+                  type="text"
+                  placeholder="Auto from render.config.json"
+                  autocomplete="off"
+                  class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400"
+                />
               </div>
-              <div class="field">
-                <label for="crfQuality">Quality (CRF)</label>
-                <select id="crfQuality">
+              <div>
+                <label for="crfQuality" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                  Quality (CRF)
+                </label>
+                <select
+                  id="crfQuality"
+                  class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-2.5 py-2 text-[13px] text-slate-100 outline-none transition focus:border-sky-400"
+                >
                   <option value="18" selected>CRF 18 — Crisp HD</option>
                   <option value="15">CRF 15 — Master</option>
                   <option value="22">CRF 22 — Compact</option>
@@ -644,85 +215,130 @@
               </div>
             </div>
 
-            <div class="field">
-              <label for="projectSubdir">Subdirectory (Optional)</label>
-              <input id="projectSubdir" type="text" placeholder="Leave blank if package.json is at root" autocomplete="off" />
+            <div>
+              <label for="projectSubdir" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                Subdirectory (Optional)
+              </label>
+              <input
+                id="projectSubdir"
+                type="text"
+                placeholder="Leave blank if package.json is at root"
+                autocomplete="off"
+                class="w-full rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400"
+              />
             </div>
 
-            <div class="field">
-              <label for="inputProps">Input Props JSON Override (Optional)</label>
-              <textarea id="inputProps" placeholder='{"showCaptions": true}'></textarea>
+            <div>
+              <label for="inputProps" class="mb-1.5 block text-xs font-semibold text-slate-400">
+                Input Props JSON Override (Optional)
+              </label>
+              <textarea
+                id="inputProps"
+                placeholder='{"showCaptions": true}'
+                class="min-h-[68px] w-full resize-y rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2 font-mono text-xs text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-400"
+              ></textarea>
             </div>
 
-            <div id="uploadProgressBox" class="field hidden">
-              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px">
+            <!-- Upload Progress -->
+            <div id="uploadProgressBox" class="hidden">
+              <div class="mb-1.5 flex justify-between text-xs text-slate-300">
                 <span>Uploading archive</span>
-                <span id="uploadPctText" class="mono">0%</span>
+                <span id="uploadPctText" class="font-mono tabular-nums">0%</span>
               </div>
-              <div class="progress-track">
-                <div id="uploadProgressFill" class="progress-fill" style="width: 0%"></div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full border border-slate-800 bg-[#0b1220]">
+                <div id="uploadProgressFill" class="h-full w-0 bg-sky-400 transition-[width] duration-200"></div>
               </div>
             </div>
 
-            <button id="submitBtn" class="btn btn-primary" type="submit">Start Cloud Render</button>
-            <div id="formError" class="alert hidden"></div>
+            <button
+              id="submitBtn"
+              type="submit"
+              class="w-full cursor-pointer rounded-[7px] bg-sky-400 px-4 py-2.5 text-[13px] font-semibold text-slate-950 transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Start Cloud Render
+            </button>
+
+            <div
+              id="formError"
+              class="hidden rounded-[7px] border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-xs text-red-200"
+            ></div>
           </form>
         </div>
       </section>
 
       <!-- Right Column: Inspector + Queue + Contract -->
-      <div class="workspace-col">
+      <div class="flex flex-col gap-5">
         <!-- Active Job Inspector -->
-        <section id="inspectorPanel" class="panel hidden">
-          <div class="panel-header">
-            <div>
-              <div id="inspTitle" class="panel-title">Job Inspector</div>
-              <div id="inspSubtitle" class="job-meta mono"></div>
+        <section id="inspectorPanel" class="hidden overflow-hidden rounded-[10px] border border-slate-800 bg-[#111827]">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+            <div class="min-w-0">
+              <h2 id="inspTitle" class="truncate text-sm font-semibold text-slate-100">Job Inspector</h2>
+              <p id="inspSubtitle" class="truncate font-mono text-xs text-slate-400"></p>
             </div>
-            <div style="display: flex; align-items: center; gap: 8px">
-              <a id="downloadBtn" class="btn btn-secondary hidden" href="#" download>Download MP4</a>
-              <button id="deleteJobBtn" class="btn btn-danger" type="button">Delete</button>
+            <div class="flex items-center gap-2">
+              <a
+                id="downloadBtn"
+                href="#"
+                download
+                class="hidden items-center justify-center rounded-[7px] border border-slate-700 bg-[#162032] px-3 py-1.5 text-xs font-semibold text-slate-100 no-underline transition hover:border-sky-400 [&:not(.hidden)]:inline-flex"
+              >
+                Download MP4
+              </a>
+              <button
+                id="deleteJobBtn"
+                type="button"
+                class="cursor-pointer rounded-[7px] border border-red-500/35 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-500/20"
+              >
+                Delete
+              </button>
             </div>
           </div>
-          <div class="panel-body">
-            <div class="inspector-grid">
-              <div>
-                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px">
-                  <span id="inspStageMsg" style="font-size: 13px; font-weight: 600"></span>
-                  <span id="inspPct" class="mono" style="font-size: 13px; font-weight: 600">0%</span>
-                </div>
-                <div class="progress-track">
-                  <div id="inspProgressFill" class="progress-fill" style="width: 0%"></div>
-                </div>
 
-                <div class="stats-strip">
-                  <div class="stat-box">
-                    <div class="stat-label">Composition</div>
-                    <div id="statComp" class="stat-value mono">—</div>
-                  </div>
-                  <div class="stat-box">
-                    <div class="stat-label">Resolution</div>
-                    <div id="statRes" class="stat-value mono">—</div>
-                  </div>
-                  <div class="stat-box">
-                    <div class="stat-label">Frames</div>
-                    <div id="statFrames" class="stat-value mono">—</div>
-                  </div>
-                  <div class="stat-box">
-                    <div class="stat-label">Output Size</div>
-                    <div id="statSize" class="stat-value mono">—</div>
-                  </div>
+          <div class="p-5">
+            <div class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+              <div class="min-w-0">
+                <div class="mb-2 flex items-baseline justify-between gap-3">
+                  <span id="inspStageMsg" class="text-[13px] font-semibold text-slate-100"></span>
+                  <span id="inspPct" class="font-mono text-[13px] font-semibold tabular-nums text-slate-100">0%</span>
+                </div>
+                <div class="h-1.5 w-full overflow-hidden rounded-full border border-slate-800 bg-[#0b1220]">
+                  <div id="inspProgressFill" class="h-full w-0 bg-sky-400 transition-[width] duration-200"></div>
                 </div>
 
-                <div id="inspError" class="alert hidden" style="margin-bottom: 12px"></div>
+                <div class="my-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div class="rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2.5">
+                    <div class="text-[11px] font-medium tracking-wider text-slate-500 uppercase">Composition</div>
+                    <div id="statComp" class="mt-0.5 truncate font-mono text-[13px] font-semibold tabular-nums text-slate-100">—</div>
+                  </div>
+                  <div class="rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2.5">
+                    <div class="text-[11px] font-medium tracking-wider text-slate-500 uppercase">Resolution</div>
+                    <div id="statRes" class="mt-0.5 truncate font-mono text-[13px] font-semibold tabular-nums text-slate-100">—</div>
+                  </div>
+                  <div class="rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2.5">
+                    <div class="text-[11px] font-medium tracking-wider text-slate-500 uppercase">Frames</div>
+                    <div id="statFrames" class="mt-0.5 truncate font-mono text-[13px] font-semibold tabular-nums text-slate-100">—</div>
+                  </div>
+                  <div class="rounded-[7px] border border-slate-800 bg-[#0b1220] px-3 py-2.5">
+                    <div class="text-[11px] font-medium tracking-wider text-slate-500 uppercase">Output Size</div>
+                    <div id="statSize" class="mt-0.5 truncate font-mono text-[13px] font-semibold tabular-nums text-slate-100">—</div>
+                  </div>
+                </div>
 
-                <label style="margin-bottom: 6px">Worker Output Log</label>
-                <pre id="inspLogs" class="log-box">Waiting for worker output...</pre>
+                <div
+                  id="inspError"
+                  class="mb-3 hidden rounded-[7px] border border-red-500/40 bg-red-500/10 px-3 py-2.5 text-xs text-red-200"
+                ></div>
+
+                <label class="mb-1.5 block text-xs font-semibold text-slate-400">Worker Output Log</label>
+                <pre
+                  id="inspLogs"
+                  class="h-[230px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-800 bg-[#0b1220] p-3 font-mono text-[11.5px] leading-relaxed text-slate-300"
+                >Waiting for worker output...</pre>
               </div>
 
-              <div class="video-frame">
-                <video id="videoPlayer" controls playsinline class="hidden"></video>
-                <div id="videoPlaceholder" class="video-placeholder">
+              <div class="flex flex-col overflow-hidden rounded-lg border border-slate-800 bg-[#03050a]">
+                <video id="videoPlayer" controls playsinline class="hidden max-h-[440px] w-full bg-black"></video>
+                <div id="videoPlaceholder" class="px-4 py-12 text-center text-xs text-slate-500">
                   Rendered MP4 preview will appear here once encoding finishes.
                 </div>
               </div>
@@ -731,28 +347,29 @@
         </section>
 
         <!-- Jobs Queue -->
-        <section class="panel">
-          <div class="panel-header">
-            <h2 class="panel-title">Render Queue</h2>
-            <span id="queueCount" class="mono" style="font-size: 12px; color: var(--text-muted)">0 jobs</span>
+        <section class="overflow-hidden rounded-[10px] border border-slate-800 bg-[#111827]">
+          <div class="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+            <h2 class="text-sm font-semibold text-slate-100">Render Queue</h2>
+            <span id="queueCount" class="font-mono text-xs tabular-nums text-slate-500">0 jobs</span>
           </div>
-          <div id="jobsList" class="jobs-list">
-            <div class="empty-state">No render jobs submitted yet. Upload a project ZIP or paste a GitHub repo link to begin.</div>
+          <div id="jobsList" class="divide-y divide-slate-800">
+            <div class="px-5 py-10 text-center text-[13px] text-slate-500">
+              No render jobs submitted yet. Upload a project ZIP or paste a GitHub repo link to begin.
+            </div>
           </div>
         </section>
 
         <!-- URC Contract Reference -->
-        <section class="panel">
-          <div class="panel-header">
-            <h2 class="panel-title">Supported URC Remotion Project Structure</h2>
+        <section class="overflow-hidden rounded-[10px] border border-slate-800 bg-[#111827]">
+          <div class="border-b border-slate-800 px-5 py-4">
+            <h2 class="text-sm font-semibold text-slate-100">Supported URC Remotion Project Structure</h2>
           </div>
-          <div class="panel-body">
-            <div class="contract-grid">
-              <div>
-                Projects submitted via ZIP or GitHub are installed cleanly with <span class="mono">npm ci</span> (or
-                <span class="mono">npm install</span>), bundled from <span class="mono">render.config.json</span>, and
-                rendered via <span class="mono">@remotion/renderer</span>.
-                <pre class="code-block">my-animation/
+          <div class="grid grid-cols-1 gap-4 p-5 text-xs text-slate-400 md:grid-cols-2">
+            <div>
+              Projects submitted via ZIP or GitHub are installed cleanly with <span class="font-mono text-slate-200">npm ci</span> (or
+              <span class="font-mono text-slate-200">npm install</span>), bundled from <span class="font-mono text-slate-200">render.config.json</span>, and
+              rendered via <span class="font-mono text-slate-200">@remotion/renderer</span>.
+              <pre class="mt-2 overflow-x-auto whitespace-pre rounded-[7px] border border-slate-800 bg-[#0b1220] p-3 font-mono text-[11.5px] text-slate-200">my-animation/
 ├── package.json
 ├── package-lock.json
 ├── render.config.json
@@ -760,10 +377,10 @@
 └── src/
     ├── index.ts
     └── Root.tsx</pre>
-              </div>
-              <div>
-                Example <span class="mono">render.config.json</span>:
-                <pre class="code-block">{
+            </div>
+            <div>
+              Example <span class="font-mono text-slate-200">render.config.json</span>:
+              <pre class="mt-2 overflow-x-auto whitespace-pre rounded-[7px] border border-slate-800 bg-[#0b1220] p-3 font-mono text-[11.5px] text-slate-200">{
   "remotion": {
     "entrypoint": "src/remotion/index.ts",
     "composition_id": "HairDryerExplainer",
@@ -772,7 +389,6 @@
     }
   }
 }</pre>
-              </div>
             </div>
           </div>
         </section>
@@ -840,16 +456,36 @@
           deleteJobBtn: document.getElementById('deleteJobBtn'),
         };
 
+        const ACTIVE_TAB_CLS =
+          'cursor-pointer rounded-md border border-slate-700 bg-[#162032] px-3 py-2 text-[13px] font-semibold text-slate-100 transition';
+        const INACTIVE_TAB_CLS =
+          'cursor-pointer rounded-md border border-transparent bg-transparent px-3 py-2 text-[13px] font-semibold text-slate-400 transition hover:text-slate-200';
+
         function formatBytes(bytes) {
           if (!bytes || bytes <= 0) return '—';
           if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
           return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
         }
 
+        function progressBarClass(status) {
+          const base = 'h-full transition-[width] duration-200 ';
+          if (status === 'completed') return base + 'bg-emerald-500';
+          if (status === 'failed') return base + 'bg-red-500';
+          return base + 'bg-sky-400';
+        }
+
+        function statusTextClass(status) {
+          const base = 'text-xs font-semibold uppercase tracking-wider ';
+          if (status === 'completed') return base + 'text-emerald-400';
+          if (status === 'failed') return base + 'text-red-400';
+          if (status === 'running') return base + 'text-sky-400';
+          return base + 'text-slate-400';
+        }
+
         function setMode(mode) {
           state.mode = mode;
-          el.tabZip.classList.toggle('active', mode === 'zip');
-          el.tabGithub.classList.toggle('active', mode === 'github');
+          el.tabZip.className = mode === 'zip' ? ACTIVE_TAB_CLS : INACTIVE_TAB_CLS;
+          el.tabGithub.className = mode === 'github' ? ACTIVE_TAB_CLS : INACTIVE_TAB_CLS;
           el.zipSection.classList.toggle('hidden', mode !== 'zip');
           el.githubSection.classList.toggle('hidden', mode !== 'github');
           hideError();
@@ -906,7 +542,7 @@
 
           if (state.jobs.length === 0) {
             const empty = document.createElement('div');
-            empty.className = 'empty-state';
+            empty.className = 'px-5 py-10 text-center text-[13px] text-slate-500';
             empty.textContent =
               'No render jobs submitted yet. Upload a project ZIP or paste a GitHub repo link to begin.';
             el.jobsList.appendChild(empty);
@@ -914,8 +550,11 @@
           }
 
           for (const job of state.jobs) {
+            const selected = job.jobId === state.selectedJobId;
             const row = document.createElement('div');
-            row.className = 'job-row' + (job.jobId === state.selectedJobId ? ' selected' : '');
+            row.className =
+              'grid cursor-pointer grid-cols-1 items-center gap-2.5 px-5 py-3.5 transition md:grid-cols-[minmax(0,1.5fr)_120px_140px_90px] md:gap-3.5 ' +
+              (selected ? 'bg-[#162032]' : 'hover:bg-white/[0.02]');
             row.addEventListener('click', () => {
               state.selectedJobId = job.jobId;
               renderQueue();
@@ -923,11 +562,12 @@
             });
 
             const col1 = document.createElement('div');
+            col1.className = 'min-w-0';
             const name = document.createElement('div');
-            name.className = 'job-name';
+            name.className = 'truncate text-[13px] font-semibold text-slate-100';
             name.textContent = job.label || job.jobId;
             const meta = document.createElement('div');
-            meta.className = 'job-meta mono';
+            meta.className = 'truncate font-mono text-xs text-slate-400';
             meta.textContent =
               (job.sourceType === 'github' ? 'GitHub' : 'ZIP') +
               ' · ' +
@@ -939,25 +579,21 @@
 
             const col2 = document.createElement('div');
             const st = document.createElement('span');
-            st.className = 'status-text status-' + (job.status || 'queued');
+            st.className = statusTextClass(job.status || 'queued');
             st.textContent = job.status || 'queued';
             col2.appendChild(st);
 
             const col3 = document.createElement('div');
             const bar = document.createElement('div');
-            bar.className = 'progress-track';
+            bar.className = 'h-1.5 w-full overflow-hidden rounded-full border border-slate-800 bg-[#0b1220]';
             const fill = document.createElement('div');
-            fill.className =
-              'progress-fill' +
-              (job.status === 'completed' ? ' completed' : job.status === 'failed' ? ' failed' : '');
+            fill.className = progressBarClass(job.status);
             fill.style.width = String(job.progress || 0) + '%';
             bar.appendChild(fill);
             col3.appendChild(bar);
 
             const col4 = document.createElement('div');
-            col4.className = 'mono';
-            col4.style.fontSize = '12px';
-            col4.style.textAlign = 'right';
+            col4.className = 'text-right font-mono text-xs tabular-nums text-slate-300';
             col4.textContent = String(job.progress || 0) + '%';
 
             row.appendChild(col1);
@@ -982,9 +618,7 @@
           const pct = job.progress || 0;
           el.inspPct.textContent = String(pct) + '%';
           el.inspProgressFill.style.width = String(pct) + '%';
-          el.inspProgressFill.className =
-            'progress-fill' +
-            (job.status === 'completed' ? ' completed' : job.status === 'failed' ? ' failed' : '');
+          el.inspProgressFill.className = progressBarClass(job.status);
 
           el.statComp.textContent = job.compositionId || 'Auto';
           el.statRes.textContent =
@@ -1112,12 +746,14 @@
         });
         el.dropzone.addEventListener('dragover', (e) => {
           e.preventDefault();
-          el.dropzone.classList.add('dragover');
+          el.dropzone.classList.add('border-sky-400', 'bg-sky-400/5');
         });
-        el.dropzone.addEventListener('dragleave', () => el.dropzone.classList.remove('dragover'));
+        el.dropzone.addEventListener('dragleave', () =>
+          el.dropzone.classList.remove('border-sky-400', 'bg-sky-400/5')
+        );
         el.dropzone.addEventListener('drop', (e) => {
           e.preventDefault();
-          el.dropzone.classList.remove('dragover');
+          el.dropzone.classList.remove('border-sky-400', 'bg-sky-400/5');
           if (e.dataTransfer?.files?.[0]) setSelectedFile(e.dataTransfer.files[0]);
         });
         el.zipInput.addEventListener('change', () => {
