@@ -39,7 +39,7 @@ jobs:
             echo "::error::Missing MODAL_TOKEN_ID or MODAL_TOKEN_SECRET repository secrets."
             exit 1
           fi
-          modal deploy modal/app.py | tee deploy_output.txt
+          modal deploy app.py | tee deploy_output.txt
           {
             echo "### Universal Render Cloud Deployed"
             echo '```'
