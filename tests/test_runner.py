@@ -1,4 +1,6 @@
 import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -52,6 +54,38 @@ class RunnerSafetyTests(unittest.TestCase):
         finally:
             runner.PROJECT_ROOT = old_root
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required to exercise the renderer helper")
+    def test_installed_browser_skips_runtime_download_and_missing_browser_fails(self):
+        helper = Path(__file__).resolve().parents[1] / "renderer" / "remotion-render.cjs"
+        script = r"""
+const assert = require('node:assert/strict');
+const { ensurePreinstalledBrowser } = require(process.argv[1]);
+(async () => {
+  let downloadCallbackCalls = 0;
+  const installed = await ensurePreinstalledBrowser(async (options) => {
+    assert.equal(options.chromeMode, 'headless-shell');
+    return {path: '/image-cache/chrome-headless-shell'};
+  }, 'headless-shell', {expectedVersion: '4.0.497', projectVersion: '4.0.497'});
+  assert.equal(installed.path, '/image-cache/chrome-headless-shell');
+
+  await assert.rejects(ensurePreinstalledBrowser(async (options) => {
+    downloadCallbackCalls += 1;
+    return options.onBrowserDownload();
+  }, 'headless-shell', {expectedVersion: '4.0.497', projectVersion: '4.0.497'}),
+  /runtime browser downloads are disabled/i);
+  assert.equal(downloadCallbackCalls, 1);
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run(
+            ["node", "-e", script, str(helper)],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 class ModalArchitectureTests(unittest.TestCase):
     @classmethod
@@ -73,9 +107,14 @@ class ModalArchitectureTests(unittest.TestCase):
         self.assertIn("test -s /opt/urc/renderer/runner.py", self.modal_source)
         self.assertIn("test -s /opt/urc/renderer/remotion-render.cjs", self.modal_source)
 
+    def test_image_preinstalls_and_verifies_both_remotion_browser_modes(self):
+        self.assertIn("npx --no-install remotion browser ensure --chrome-mode=headless-shell", self.modal_source)
+        self.assertIn("npx --no-install remotion browser ensure --chrome-mode=chrome-for-testing", self.modal_source)
+        self.assertIn("verify-browser.cjs headless-shell", self.modal_source)
+        self.assertIn("verify-browser.cjs chrome-for-testing", self.modal_source)
+
     def test_gpu_function_variant_keeps_persistent_volume_mounted(self):
         self.assertIn('with_options(gpu=gpu_type or "T4", volumes={"/data": store})', self.modal_source)
-
 
 
 if __name__ == "__main__":

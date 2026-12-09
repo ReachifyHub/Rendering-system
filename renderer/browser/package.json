@@ -1,0 +1,11 @@
+{
+  "name": "urc-remotion-browser-image",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@remotion/bundler": "4.0.497",
+    "@remotion/cli": "4.0.497",
+    "@remotion/renderer": "4.0.497",
+    "remotion": "4.0.497"
+  }
+}

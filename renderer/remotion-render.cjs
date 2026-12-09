@@ -10,6 +10,54 @@ const emit = (stage, progress, message, extra = {}) => {
   process.stdout.write(EVENT_PREFIX + JSON.stringify({ stage, progress, message, ...extra }) + '\n');
 };
 
+const ensurePreinstalledBrowser = async (ensureBrowser, chromeMode, diagnostics = {}) => {
+  const expectedVersion = diagnostics.expectedVersion || 'unknown';
+  const projectVersion = diagnostics.projectVersion || 'unknown';
+  if (projectVersion !== expectedVersion) {
+    throw new Error(
+      `Remotion version mismatch: this renderer image preinstalls Remotion ${expectedVersion}, ` +
+      `but this project uses Remotion ${projectVersion}. Align remotion, @remotion/bundler, and ` +
+      '@remotion/renderer to the image version and redeploy the worker image.'
+    );
+  }
+
+  try {
+    return await ensureBrowser({
+      chromeMode,
+      logLevel: 'warn',
+      // Remotion invokes this only when it would need to download the browser.
+      // Throwing here deliberately prevents runtime network access/downloads.
+      onBrowserDownload: () => {
+        throw new Error(
+          `Runtime browser downloads are disabled. The preinstalled Remotion ${expectedVersion} ` +
+          `${chromeMode} browser is missing or incompatible; rebuild/redeploy the renderer image.`
+        );
+      },
+    });
+  } catch (error) {
+    throw new Error(
+      `Could not use the preinstalled Remotion ${expectedVersion} ${chromeMode} browser ` +
+      `(project Remotion version: ${projectVersion}). ${error.message}`,
+      { cause: error },
+    );
+  }
+};
+
+const findPackageVersion = (projectRequire, packageName) => {
+  let directory = path.dirname(projectRequire.resolve(packageName));
+  while (directory !== path.dirname(directory)) {
+    const manifest = path.join(directory, 'package.json');
+    if (fs.existsSync(manifest)) {
+      const metadata = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      if (metadata.name === packageName && metadata.version) {
+        return metadata.version;
+      }
+    }
+    directory = path.dirname(directory);
+  }
+  throw new Error(`Could not determine installed version for ${packageName}`);
+};
+
 const main = async () => {
   if (process.argv.length !== 4) {
     throw new Error('Usage: remotion-render.cjs request.json output.mp4');
@@ -33,20 +81,40 @@ const main = async () => {
     );
   }
 
+  const imageRemotion = JSON.parse(
+    fs.readFileSync(path.join(__dirname, 'browser', 'package.json'), 'utf8'),
+  );
+  const expectedVersion = imageRemotion.dependencies.remotion;
+  const projectVersions = ['remotion', '@remotion/bundler', '@remotion/renderer']
+    .map((packageName) => ({ name: packageName, version: findPackageVersion(projectRequire, packageName) }));
+  const mismatched = projectVersions.filter(({ version }) => version !== expectedVersion);
+  if (mismatched.length) {
+    throw new Error(
+      `The renderer image has Remotion ${expectedVersion} preinstalled. Project package versions do not ` +
+      `match: ${mismatched.map(({ name, version }) => `${name}=${version}`).join(', ')}. ` +
+      'Align remotion, @remotion/bundler, and @remotion/renderer to the image version and redeploy.'
+    );
+  }
+
   const isGpu = request.compute === 'gpu';
   const chromeMode = isGpu ? 'chrome-for-testing' : 'headless-shell';
   const gl = request.gl_renderer || (isGpu ? 'angle-egl' : 'swangle');
-  const browser = await ensureBrowser({
-    chromeMode,
-    logLevel: 'warn',
-    onBrowserDownload: () => ({
-      version: null,
-      onProgress: ({ percent }) => {
-        const pct = percent == null ? 'downloading' : `${Math.round(percent * 100)}%`;
-        emit('Preparing Chromium', 9, `Preparing Remotion's Chromium browser (${pct})`);
-      },
-    }),
+  const browser = await ensurePreinstalledBrowser(ensureBrowser, chromeMode, {
+    expectedVersion,
+    projectVersion: projectVersions[0].version,
   });
+  if (!browser || !browser.path || !fs.existsSync(browser.path)) {
+    throw new Error(
+      `Remotion ${expectedVersion} returned no usable ${chromeMode} executable from the image cache. ` +
+      `Reported path: ${browser && browser.path ? browser.path : '(none)'}`
+    );
+  }
+  try {
+    fs.accessSync(browser.path, fs.constants.X_OK);
+  } catch (error) {
+    throw new Error(`Preinstalled ${chromeMode} executable is not executable: ${browser.path}. ${error.message}`);
+  }
+  emit('Preparing Chromium', 9, `Using image-preinstalled Remotion ${expectedVersion} ${chromeMode} at ${browser.path}`);
 
   emit('Bundling Remotion project', 11, 'Bundling the Remotion composition');
   const bundleDir = path.join(request.temp_root || '/tmp/urc', 'remotion-bundle');
@@ -169,7 +237,11 @@ const main = async () => {
   emit('Remotion render complete', 91, 'Remotion finished encoding the MP4.');
 };
 
-main().catch((error) => {
-  process.stderr.write(`RENDER_ERROR: ${error && error.stack ? error.stack : String(error)}\n`);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    process.stderr.write(`RENDER_ERROR: ${error && error.stack ? error.stack : String(error)}\n`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { ensurePreinstalledBrowser };

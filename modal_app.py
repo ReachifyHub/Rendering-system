@@ -43,9 +43,9 @@ api_image = (
 # internally by Remotion for media encoding; there is no separate FFmpeg job path.
 RENDERER_DIR = APP_DIR / "renderer"
 
-# The rendering worker is a normal Modal Function image, not a Modal Sandbox.
-# The entire renderer directory is copied into one known location and checked
-# during image build so a bad deployment fails before any job is accepted.
+# Bake both supported Remotion browser modes into the same renderer image. CPU
+# renders use headless-shell; GPU renders use chrome-for-testing. The isolated
+# browser package pins the exact Remotion version used for image preparation.
 renderer_image = (
     modal.Image.from_registry("public.ecr.aws/docker/library/node:22-bookworm", add_python="3.12")
     .apt_install(
@@ -56,9 +56,21 @@ renderer_image = (
         "unzip",
         "xz-utils",
         "libnss3",
+        "libdbus-1-3",
+        "libatk1.0-0",
+        "libgbm-dev",
+        "libasound2",
+        "libxrandr2",
+        "libxkbcommon-dev",
+        "libxfixes3",
+        "libxcomposite1",
+        "libxdamage1",
+        "libatk-bridge2.0-0",
+        "libpango-1.0-0",
+        "libcairo2",
+        "libcups2",
         "libglib2.0-0",
         "libgtk-3-0",
-        "libdbus-1-3",
         "libx11-6",
         "libx11-xcb1",
         "libxcb1",
@@ -67,21 +79,17 @@ renderer_image = (
         "libxi6",
         "libxtst6",
         "libxss1",
-        "libatk1.0-0",
-        "libatk-bridge2.0-0",
-        "libcups2",
         "libxkbcommon0",
-        "libxcomposite1",
-        "libxdamage1",
-        "libxfixes3",
-        "libxrandr2",
         "libgbm1",
-        "libasound2",
-        "libpango-1.0-0",
-        "libcairo2",
         "libatspi2.0-0",
         "libdrm2",
         "libxshmfence1",
+        "libnspr4",
+        "libexpat1",
+        "libfontconfig1",
+        "libpangocairo-1.0-0",
+        "libxcursor1",
+        "libstdc++6",
         "fonts-liberation",
         "fonts-noto-color-emoji",
     )
@@ -94,10 +102,16 @@ renderer_image = (
         ignore=["__pycache__", "*.pyc"],
     )
     .run_commands(
+        "cd /opt/urc/renderer/browser && npm install --no-audit --no-fund",
+        "cd /opt/urc/renderer/browser && HOME=/root npx --no-install remotion browser ensure --chrome-mode=headless-shell",
+        "cd /opt/urc/renderer/browser && HOME=/root npx --no-install remotion browser ensure --chrome-mode=chrome-for-testing",
+        "HOME=/root node /opt/urc/renderer/verify-browser.cjs headless-shell",
+        "HOME=/root node /opt/urc/renderer/verify-browser.cjs chrome-for-testing",
         "test -s /opt/urc/renderer/runner.py",
         "test -s /opt/urc/renderer/remotion-render.cjs",
         "python -m py_compile /opt/urc/renderer/runner.py",
         "node --check /opt/urc/renderer/remotion-render.cjs",
+        "node --check /opt/urc/renderer/verify-browser.cjs",
         "sha256sum /opt/urc/renderer/runner.py /opt/urc/renderer/remotion-render.cjs",
     )
 )
@@ -595,6 +609,8 @@ def run_job(job_id: str) -> None:
                 "URC_TEMP_ROOT": str(temp_root),
                 "URC_OUTPUT_FILE": str(local_output),
                 "URC_REQUEST_FILE": str(request_path),
+                # Remotion's browser cache is baked under this home directory.
+                "HOME": "/root",
             }
         )
         process = subprocess.Popen(
