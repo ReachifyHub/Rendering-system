@@ -11,11 +11,11 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-WORKSPACE = Path("/workspace")
+WORKSPACE = Path(os.environ.get("URC_WORKSPACE", "/workspace"))
 PROJECT_ROOT = WORKSPACE / "project"
-OUTPUT_ROOT = Path("/tmp/urc")
-OUTPUT_FILE = OUTPUT_ROOT / "output.mp4"
-REQUEST_FILE = Path("/tmp/urc-request.json")
+OUTPUT_ROOT = Path(os.environ.get("URC_TEMP_ROOT", "/tmp/urc"))
+OUTPUT_FILE = Path(os.environ.get("URC_OUTPUT_FILE", str(OUTPUT_ROOT / "output.mp4")))
+REQUEST_FILE = Path(os.environ.get("URC_REQUEST_FILE", "/tmp/urc-request.json"))
 EVENT_PREFIX = "URC_EVENT:"
 MAX_EXTRACTED_BYTES = 4 * 1024 * 1024 * 1024
 MAX_ZIP_FILES = 50_000
@@ -187,11 +187,12 @@ def render_remotion(request: dict[str, Any], config: dict[str, Any], env: dict[s
         "duration_in_frames": remotion_config.get("duration_in_frames"),
         "concurrency": remotion_config.get("concurrency"),
         "gl_renderer": remotion_config.get("gl_renderer"),
+        "temp_root": str(OUTPUT_ROOT),
     }
     REQUEST_FILE.write_text(json.dumps(node_request), "utf-8")
-    helper = Path("/opt/urc/remotion-render.cjs")
+    helper = Path("/opt/urc/renderer/remotion-render.cjs")
     if not helper.is_file():
-        raise RuntimeError(f"Remotion rendering helper is missing from the Sandbox image: {helper}")
+        raise RuntimeError(f"Remotion rendering helper is missing from the deployed Function image: {helper}")
 
     event("Bundling Remotion project", 8, "Preparing the Remotion composition")
     process = subprocess.Popen(
@@ -222,13 +223,17 @@ def main() -> int:
 
     request = json.loads(Path(sys.argv[1]).read_text("utf-8"))
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     WORKSPACE.mkdir(parents=True, exist_ok=True)
 
     if request["source_type"] == "zip":
-        event("Extracting project", 5, "Extracting the uploaded ZIP into temporary Sandbox storage")
-        safe_extract_zip(Path("/tmp/source.zip"), PROJECT_ROOT)
+        source_zip = Path(request.get("source_zip_path") or "")
+        if not source_zip.is_file():
+            raise RuntimeError(f"Uploaded project ZIP is missing from worker storage: {source_zip}")
+        event("Extracting project", 5, "Extracting the uploaded ZIP into the worker's temporary workspace")
+        safe_extract_zip(source_zip, PROJECT_ROOT)
     else:
-        event("Cloning repository", 5, "Cloning the public GitHub repository into temporary Sandbox storage")
+        event("Cloning repository", 5, "Cloning the public GitHub repository into the worker's temporary workspace")
         clone_repo(request)
 
     config = load_project_config()
@@ -241,7 +246,7 @@ def main() -> int:
     event(
         "Render finished",
         92,
-        f"Remotion completed the video ({size / (1024 * 1024):.1f} MiB); transferring output",
+        f"Remotion completed the video ({size / (1024 * 1024):.1f} MiB); preparing persistent storage",
         engine="remotion",
         output_bytes=size,
     )

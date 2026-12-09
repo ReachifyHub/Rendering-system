@@ -53,5 +53,30 @@ class RunnerSafetyTests(unittest.TestCase):
             runner.PROJECT_ROOT = old_root
 
 
+class ModalArchitectureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.project_root = Path(__file__).resolve().parents[1]
+        cls.modal_source = (cls.project_root / "modal_app.py").read_text("utf-8")
+
+    def test_jobs_run_as_modal_functions_not_sandboxes(self):
+        self.assertIn("image=renderer_image", self.modal_source)
+        self.assertNotIn("modal.Sandbox.create", self.modal_source)
+        self.assertNotIn("modal.Sandbox.from_id", self.modal_source)
+
+    def test_renderer_directory_is_baked_and_checked_during_image_build(self):
+        self.assertIn('remote_path="/opt/urc/renderer"', self.modal_source)
+        self.assertIn('modal.Image.from_registry("node:22-bookworm", add_python="3.12")', self.modal_source)
+        self.assertIn("copy=True", self.modal_source)
+        self.assertNotIn("/root/renderer/runner.py", self.modal_source)
+        self.assertNotIn('"/opt/urc/runner.py"', self.modal_source)
+        self.assertIn("test -s /opt/urc/renderer/runner.py", self.modal_source)
+        self.assertIn("test -s /opt/urc/renderer/remotion-render.cjs", self.modal_source)
+
+    def test_gpu_function_variant_keeps_persistent_volume_mounted(self):
+        self.assertIn('with_options(gpu=gpu_type or "T4", volumes={"/data": store})', self.modal_source)
+
+
+
 if __name__ == "__main__":
     unittest.main()

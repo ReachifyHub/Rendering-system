@@ -58,8 +58,8 @@
       <section class="mb-9 grid gap-6 lg:grid-cols-[1.4fr_.6fr] lg:items-end">
         <div>
           <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-mint/20 bg-mint/5 px-3 py-1 text-[11px] font-medium tracking-wide text-mint"><span class="h-1.5 w-1.5 rounded-full bg-mint"></span> RENDER WITHOUT LOCAL LIMITS</div>
-          <h1 class="max-w-3xl text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-5xl">Turn any supported project into a <span class="text-mint">finished video.</span></h1>
-          <p class="mt-4 max-w-2xl text-sm leading-7 text-slate-400">Upload a ZIP or connect a public GitHub repository. The platform detects your framework, provisions an isolated CPU or GPU sandbox, and stores the final video separately.</p>
+          <h1 class="max-w-3xl text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-5xl">Turn any Remotion project into a <span class="text-mint">finished video.</span></h1>
+          <p class="mt-4 max-w-2xl text-sm leading-7 text-slate-400">Upload a Remotion project ZIP or connect a public GitHub repository. The platform starts a dedicated CPU or GPU rendering worker and stores the finished video separately.</p>
         </div>
         <div class="grid grid-cols-3 gap-2">
           <div class="rounded-2xl border border-line bg-panel/70 p-3"><div class="text-xl font-semibold">01</div><div class="mt-1 text-[11px] text-slate-500">Upload</div></div>
@@ -125,7 +125,7 @@
               <div class="flex items-center gap-3 rounded-2xl border border-mint/20 bg-mint/[.04] p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-mint/10 text-xl text-mint">✳</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">Official Remotion renderer</div><div class="mt-0.5 text-xs text-slate-500">React, motion graphics, SVG, Canvas, video, audio and 3D with React Three Fiber / @remotion/three</div></div><span class="text-[10px] text-mint">ONLY</span></div>
               <div class="flex items-center gap-3 rounded-2xl border border-line bg-ink/65 p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-400/10 text-orange-300">▣</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">FFmpeg (internal to Remotion)</div><div class="mt-0.5 text-xs text-slate-500">Remotion uses FFmpeg internally for final video encoding; it is not a separate project engine.</div></div><span class="text-[10px] text-slate-500">ENCODE</span></div>
             </div>
-            <div class="mt-5 rounded-2xl border border-mint/15 bg-mint/[.045] p-4"><div class="flex items-center gap-2 text-sm font-semibold text-mint"><span>◇</span> Disposable project environments</div><p class="mt-2 text-xs leading-5 text-slate-400">Each Remotion project runs in an isolated Modal Sandbox. Temporary source files are removed after rendering; completed MP4 videos are kept in persistent storage.</p></div>
+            <div class="mt-5 rounded-2xl border border-mint/15 bg-mint/[.045] p-4"><div class="flex items-center gap-2 text-sm font-semibold text-mint"><span>◇</span> Dedicated rendering workers</div><p class="mt-2 text-xs leading-5 text-slate-400">Each render runs in its own Modal Function invocation. Temporary project files are removed after rendering; completed MP4 videos are kept in persistent storage.</p></div>
           </div>
 
           <div class="rounded-3xl border border-line glass p-5 sm:p-6">

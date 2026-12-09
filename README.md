@@ -7,12 +7,12 @@ Universal Render Cloud is a private web dashboard backed by Modal. It accepts a 
 There is one project-rendering pipeline:
 
 1. Upload a ZIP or submit a public GitHub HTTPS URL.
-2. URC creates an isolated, disposable Modal Sandbox for the job.
+2. URC starts a dedicated Modal Function invocation using the renderer image and the requested CPU/GPU configuration.
 3. The worker extracts/clones the project and installs its npm dependencies.
 4. The worker bundles the Remotion composition with `@remotion/bundler`.
 5. It inspects the registered compositions with `@remotion/renderer`, automatically selecting the only composition when there is one. For projects with multiple compositions, the project must specify `composition_id` in `render.config.json`.
 6. `@remotion/renderer` renders and encodes the MP4. Remotion uses FFmpeg internally for encoding; URC does not run user-defined FFmpeg commands as a separate engine.
-7. The MP4 is transferred to the persistent Modal Volume. The uploaded ZIP is deleted, and the Sandbox is terminated. A cloned repo and its `node_modules` disappear with that Sandbox.
+7. The finished MP4 is copied atomically into the persistent Modal Volume. The uploaded ZIP and temporary worker directory are deleted when the invocation finishes.
 
 **Important:** Every submitted project must be a Remotion project. URC does not execute arbitrary HTML/Three.js projects or raw FFmpeg command files as standalone render engines. Those animations must be authored or adapted into a Remotion composition first. For 3D work, use React Three Fiber with `@remotion/three` and its `<ThreeCanvas>` component; see [Remotion's Three.js documentation](https://www.remotion.dev/docs/three). A raw Three.js `requestAnimationFrame` scene or an FFmpeg filter script cannot be automatically converted just by uploading it.
 
@@ -71,7 +71,7 @@ Place this file beside the `package.json` for the Remotion app:
 - `remotion.concurrency` can set the number of render workers.
 - `remotion.gl_renderer` can override the default graphics backend. Defaults are `swangle` on CPU and `angle-egl` on GPU. Check compatibility with your installed Remotion version.
 
-If no duration override is supplied, URC uses the composition's actual `durationInFrames` metadata (including `calculateMetadata()` results). There is no default 45-second duration. Blank Width, Height and FPS fields also use the composition's own settings. The optional dashboard Seconds override is limited to 86,400 seconds (24 hours), matching Modal’s maximum Sandbox lifetime.
+If no duration override is supplied, URC uses the composition's actual `durationInFrames` metadata (including `calculateMetadata()` results). There is no default 45-second duration. Blank Width, Height and FPS fields also use the composition's own settings. The optional dashboard Seconds override is limited to 86,400 seconds (24 hours), matching the configured maximum Modal Function invocation timeout.
 
 ## Modal setup
 
@@ -113,9 +113,10 @@ Push the repository to the `main` branch. GitHub Actions will:
 
 1. Check out the repository.
 2. Set up Python 3.12.
-3. Install the root `requirements.txt` file.
-4. Compile-check the Python files.
-5. Run `modal deploy modal_app.py`.
+3. Install the pinned root `requirements.txt` file (Modal SDK `1.7.0`).
+4. Verify both renderer scripts exist and print their SHA-256 hashes.
+5. Compile-check the Python files, run the unit/architecture tests, and validate the Remotion helper.
+6. Run `modal deploy modal_app.py`. During the Modal Image build, the full renderer directory is copied to `/opt/urc/renderer` and both scripts are checked and compiled inside the built image before rendering Functions are deployed.
 
 You can also run the workflow manually from the GitHub Actions tab, or deploy locally:
 
@@ -128,24 +129,24 @@ The deploy output contains the dashboard URL. Open it and sign in using the `URC
 
 ## CPU and GPU rendering
 
-- CPU jobs use a Modal Sandbox with 4 CPU cores and 8 GiB memory, then Remotion uses its software rendering/encoding path.
+- CPU jobs use a Modal Function with 4 CPU cores and 8 GiB memory, then Remotion uses its software rendering/encoding path.
 - GPU jobs request the selected Modal GPU. Remotion uses Chromium's GPU-capable browser mode and requests hardware encoding when available (`if-possible`). If a compatible hardware encoder is unavailable, Remotion can fall back to software encoding.
 - A GPU reservation does not guarantee that every effect or every part of a composition runs faster. The largest gains are usually in GPU-accelerated 3D/WebGL rendering and supported video encoding paths.
 - Actual GPU types and capacity depend on the Modal workspace and region.
 
-The Sandbox has a 24-hour maximum lifetime in this starter deployment. A 90-second, 5-minute or 30-minute composition is not cut off at 45 seconds; it renders to its declared Remotion duration unless you explicitly override it. The job still has to finish within the 24-hour Sandbox lifetime; a long video may take longer to render than its playback duration.
+A Modal Function invocation has a configured 24-hour timeout in this starter deployment. A 90-second, 5-minute or 30-minute composition is not cut off at 45 seconds; it renders to its declared Remotion duration unless you explicitly override it. The job still has to finish within the 24-hour Function timeout; a long video may take longer to render than its playback duration.
 
 ## Storage and cleanup
 
-A Modal Volume named `urc-render-store` is mounted at `/data` in the dashboard/orchestration container.
+A Modal Volume named `urc-render-store` is mounted at `/data` in both the dashboard and rendering Function containers.
 
 For each render:
 
 - An uploaded ZIP is temporarily written to `/data/jobs/<job-id>/source.zip`.
-- The ZIP is copied into the disposable Sandbox, or a public GitHub repo is cloned inside it.
-- The project, npm dependencies, Remotion bundle and working output are kept inside the Sandbox while the job runs.
-- The final MP4 is transferred in bounded chunks to `/data/jobs/<job-id>/output.mp4`.
-- The source ZIP is deleted and the Sandbox is terminated in the worker's `finally` block. This removes the cloned project and installed dependencies too.
+- The ZIP is copied from the Volume into a job-specific `/tmp` workspace, or a public GitHub repo is cloned into that workspace.
+- The project, npm dependencies, Remotion bundle and working output stay in the job-specific temporary directory.
+- The finished MP4 is copied to `/data/jobs/<job-id>/output.mp4` and committed to the Volume.
+- The source ZIP and job-specific temporary directory are deleted when the Function invocation finishes. The Function container can then be reused by Modal, but the next job gets a new unique workspace.
 - The MP4 and job record remain in the Modal Volume until the user deletes the job in the dashboard.
 
 The Modal Volume is persistent but not unlimited; monitor usage and delete old output videos you no longer need.
@@ -158,13 +159,13 @@ The Modal Volume is persistent but not unlimited; monitor usage and delete old o
 - Output: MP4 / H.264.
 - Optional output override: 320–3840 px width, 240–2160 px height, 1–120 FPS.
 - Optional duration override: 1–86,400 seconds. Blank means use the Remotion composition duration.
-- Sandbox runtime: up to 24 hours per job.
+- Modal Function runtime: up to 24 hours per invocation.
 - GPU choices shown: T4, L4, A10G, A100 and H100; actual access depends on Modal workspace eligibility and availability.
 - Dashboard authentication: one shared private token. Add per-user authentication, quotas and storage isolation before exposing it as a public multi-user service.
 
 ## Security notes
 
-ZIPs and Git repositories contain executable code. They are executed only in disposable Modal Sandboxes, not in the dashboard/API container. The Modal API credentials and dashboard access secret are not injected into project Sandboxes. The first release allows Sandboxes outbound network access for cloning, npm installs and remote media assets. Before accepting untrusted public users, add stricter outbound network policies, per-user auth and quotas, archive scanning, upload rate limits and resource controls.
+ZIPs and Git repositories contain executable code. Because this private, single-user version runs submitted project code inside the rendering Function container rather than a separate Modal Sandbox, only upload projects and repositories you trust. The dashboard authentication secret is attached only to the dashboard Function, not the renderer Function. The renderer needs outbound network access for public GitHub cloning, npm installs and remote assets. Do not expose this version to untrusted public users; that would require a stronger execution boundary, stricter network controls, per-user auth and quotas, archive scanning, upload limits and resource controls.
 
 ## Troubleshooting
 
@@ -180,7 +181,10 @@ ZIPs and Git repositories contain executable code. They are executed only in dis
 ## Official references
 
 - Modal deployment from GitHub Actions: https://modal.com/docs/guide/useful-snippets
-- Modal Sandboxes: https://modal.com/docs/sdk/py/latest/Sandbox
+- Modal Python SDK release notes: https://modal.com/docs/sdk/py/releases
+- Modal Functions: https://modal.com/docs/sdk/py/latest/Function
+- Modal Function calls: https://modal.com/docs/sdk/py/latest/FunctionCall
+- Modal Images: https://modal.com/docs/sdk/py/latest/Image
 - Modal Volumes: https://modal.com/docs/sdk/py/latest/Volume
 - Remotion server-side rendering: https://www.remotion.dev/docs/ssr
 - Remotion `bundle()`: https://www.remotion.dev/docs/bundler/bundle

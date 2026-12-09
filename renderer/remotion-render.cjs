@@ -49,7 +49,7 @@ const main = async () => {
   });
 
   emit('Bundling Remotion project', 11, 'Bundling the Remotion composition');
-  const bundleDir = '/tmp/urc/remotion-bundle';
+  const bundleDir = path.join(request.temp_root || '/tmp/urc', 'remotion-bundle');
   fs.rmSync(bundleDir, { recursive: true, force: true });
   const serveUrl = await bundle({
     entryPoint: request.entrypoint,
