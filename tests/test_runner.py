@@ -19,6 +19,10 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("public.ecr.aws/docker/library/node:22-bookworm-slim", modal_source)
         self.assertIn("browser ensure --chrome-mode=headless-shell", modal_source)
         self.assertIn("browser ensure --chrome-mode=chrome-for-testing", modal_source)
+        self.assertIn(".remotion/chrome-headless-shell/", modal_source)
+        self.assertIn(".remotion/chrome-for-testing", modal_source)
+
+        self.assertNotIn("node_modules/.remotion", modal_source)
         self.assertIn("URC_CHROME_EXECUTABLE", js_source)
         self.assertNotIn("ensureBrowser(", js_source)
 
