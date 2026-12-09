@@ -279,7 +279,7 @@ async function main() {
     message: `Rendering ${finalComposition.width}x${finalComposition.height} @ ${finalComposition.fps}fps`,
   });
 
-  const concurrency = opts.concurrency > 0 ? opts.concurrency : opts.gpu ? 4 : 4;
+  const concurrency = opts.concurrency > 0 ? opts.concurrency : opts.gpu ? 2 : 4;
   let lastRenderPct = -1;
 
   await renderMedia({
