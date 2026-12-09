@@ -61,7 +61,7 @@ renderer_image = (
         # Preinstall both modes: headless-shell for CPU and Chrome for Testing for GPU.
         f"cd /opt/urc/remotion-runtime && npx remotion browser ensure --chrome-mode=headless-shell --log=info",
         f"cd /opt/urc/remotion-runtime && npx remotion browser ensure --chrome-mode=chrome-for-testing --log=info",
-        "test -d /opt/urc/remotion-runtime/node_modules/.remotion",
+        "test -x /opt/urc/remotion-runtime/.remotion/chrome-headless-shell/linux64/chrome-headless-shell-linux64/chrome-headless-shell",
         "find /opt/urc/remotion-runtime/node_modules/.remotion -type f -perm /111 -print | grep -E '/(chrome-headless-shell(-linux64)?|chrome)$' | grep -q .",
     )
     .add_local_dir(
