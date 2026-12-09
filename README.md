@@ -1,205 +1,189 @@
-# Universal Render Cloud
+# Universal Render Cloud (URC)
 
-A single Modal application with a small HTML/Tailwind dashboard and three rendering adapters:
+Universal Render Cloud is a private web dashboard backed by Modal. It accepts a project ZIP or a public GitHub repository, renders the project with **one rendering engine — the official Remotion renderer** — reports progress, then stores the finished MP4 in a persistent Modal Volume.
 
-- **Playwright + Chromium** for HTML/CSS, Canvas and browser-based projects such as Three.js.
-- **Official Remotion CLI renderer** for Remotion projects.
-- **FFmpeg** for projects that provide a `render.sh` script or an `ffmpeg_command`.
+## Rendering architecture
 
-Each project executes in a **disposable Modal Sandbox**. The final MP4 is copied into a persistent Modal Volume. Uploaded ZIP archives are deleted after the render attempt; a cloned Git repository lives only inside the disposable Sandbox and disappears when that Sandbox is terminated.
+There is one project-rendering pipeline:
 
-> This is a usable first-release foundation, not a promise that every arbitrary project can render without configuration. Projects need an entrypoint, composition ID, frame-control hook or render command when the framework cannot infer those details safely.
+1. Upload a ZIP or submit a public GitHub HTTPS URL.
+2. URC creates an isolated, disposable Modal Sandbox for the job.
+3. The worker extracts/clones the project and installs its npm dependencies.
+4. The worker bundles the Remotion composition with `@remotion/bundler`.
+5. It inspects the registered compositions with `@remotion/renderer`, automatically selecting the only composition when there is one. For projects with multiple compositions, the project must specify `composition_id` in `render.config.json`.
+6. `@remotion/renderer` renders and encodes the MP4. Remotion uses FFmpeg internally for encoding; URC does not run user-defined FFmpeg commands as a separate engine.
+7. The MP4 is transferred to the persistent Modal Volume. The uploaded ZIP is deleted, and the Sandbox is terminated. A cloned repo and its `node_modules` disappear with that Sandbox.
 
-## 1. Repository layout
+**Important:** Every submitted project must be a Remotion project. URC does not execute arbitrary HTML/Three.js projects or raw FFmpeg command files as standalone render engines. Those animations must be authored or adapted into a Remotion composition first. For 3D work, use React Three Fiber with `@remotion/three` and its `<ThreeCanvas>` component; see [Remotion's Three.js documentation](https://www.remotion.dev/docs/three). A raw Three.js `requestAnimationFrame` scene or an FFmpeg filter script cannot be automatically converted just by uploading it.
+
+## Repository layout
 
 ```text
 universal-render-cloud/
 ├── modal_app.py
+├── requirements.txt
 ├── renderer/
-│   └── runner.py
+│   ├── runner.py
+│   └── remotion-render.cjs
 ├── web/
 │   └── index.html
-├── examples/
-│   └── threejs-css-demo/
-├── requirements.txt
+├── REMOTION_PROJECT_SPEC.md
 └── .github/workflows/deploy.yml
 ```
 
-## 2. One-time Modal setup
+## Requirements for submitted Remotion projects
 
-### A. Create the dashboard access secret
+A submitted project should contain:
 
-The Modal API token used by GitHub Actions deploys the app. It is **not** the dashboard login token. Create a separate access token for the dashboard:
+- `package.json` and an npm lockfile (`package-lock.json` recommended).
+- `remotion`, `@remotion/bundler`, and `@remotion/renderer` installed (Remotion 4.0.497 or newer). Keep all `remotion` and `@remotion/*` package versions exactly aligned (do not use mismatched versions).
+- A Remotion entry point, normally `src/index.ts`, which calls `registerRoot()`.
+- At least one `<Composition>` registered in the Remotion root.
+- All local assets included in the ZIP/repository, normally under `public/` and referenced using `staticFile()`.
+
+For a local preview workflow, add `@remotion/cli` too. URC's worker uses the official Node.js APIs from `@remotion/bundler` and `@remotion/renderer` directly.
+
+See [REMOTION_PROJECT_SPEC.md](REMOTION_PROJECT_SPEC.md) for the project contract to give AI Studio or another coding agent.
+
+A minimal 8-second example project is included in [`examples/hello-remotion/`](examples/hello-remotion/). ZIP that directory and submit it after deployment as your first smoke test. It uses the same Remotion renderer path as every other job.
+
+## Optional `render.config.json`
+
+Place this file beside the `package.json` for the Remotion app:
+
+```json
+{
+  "project_dir": "video-app",
+  "remotion": {
+    "entrypoint": "src/index.ts",
+    "composition_id": "Main",
+    "input_props": {}
+  }
+}
+```
+
+- `project_dir` is optional. Use it when the Remotion app is inside a subdirectory of the uploaded repository.
+- `remotion.entrypoint` is optional and defaults to `src/index.ts`.
+- `remotion.composition_id` is optional only when the project registers exactly one composition. If there are multiple compositions, set the desired ID.
+- `remotion.input_props` is an optional JSON object passed into `getCompositions()` and `renderMedia()`.
+- `remotion.duration_seconds` or top-level `duration_seconds` can explicitly override the composition's native duration. The dashboard's Seconds field takes priority over the config.
+- `remotion.duration_in_frames` is an optional explicit frame-count override from the project config.
+- `remotion.concurrency` can set the number of render workers.
+- `remotion.gl_renderer` can override the default graphics backend. Defaults are `swangle` on CPU and `angle-egl` on GPU. Check compatibility with your installed Remotion version.
+
+If no duration override is supplied, URC uses the composition's actual `durationInFrames` metadata (including `calculateMetadata()` results). There is no default 45-second duration. Blank Width, Height and FPS fields also use the composition's own settings. The optional dashboard Seconds override is limited to 86,400 seconds (24 hours), matching Modal’s maximum Sandbox lifetime.
+
+## Modal setup
+
+### 1. Dashboard authentication secret
+
+Generate a private dashboard token locally:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Copy the generated value, then create a Modal Secret in the same Modal workspace/environment that GitHub Actions deploys to:
+Create the Modal secret in the same Modal workspace/environment used for deployment:
 
 ```bash
-modal secret create urc-dashboard-auth URC_API_TOKEN=PASTE_THE_GENERATED_VALUE
+modal secret create urc-dashboard-auth URC_API_TOKEN=PASTE_GENERATED_VALUE
 ```
 
-Enter that same generated value on the dashboard sign-in screen. Do not commit it to GitHub or put it in the renderer project. The value is only injected into the dashboard API function; it is never injected into project sandboxes.
+Enter that generated value into the dashboard sign-in screen. Do not commit it to GitHub. This is separate from the Modal deployment token used by GitHub Actions.
 
-If you change the token later, update the Modal secret and redeploy:
+To rotate it:
 
 ```bash
 modal secret create --force urc-dashboard-auth URC_API_TOKEN=YOUR_NEW_TOKEN
 modal deploy modal_app.py
 ```
 
-### B. Add the existing Modal token secrets to GitHub
+### 2. GitHub Actions secrets
 
-In the repository's **Settings → Secrets and variables → Actions**, ensure these two repository secrets exist:
+In GitHub → repository Settings → Secrets and variables → Actions, add/confirm:
 
 - `MODAL_TOKEN_ID`
 - `MODAL_TOKEN_SECRET`
 
-Those are the exact names expected by `.github/workflows/deploy.yml` and Modal's documented GitHub Actions flow.
+The workflow in `.github/workflows/deploy.yml` uses those exact names.
 
-### C. Deploy
+### 3. Deploy
 
-Push this repository to GitHub and use the `main` branch, or manually run the workflow from the **Actions** tab. The workflow deploys `modal_app.py` using:
+Push the repository to the `main` branch. GitHub Actions will:
 
-```bash
-modal deploy modal_app.py
-```
+1. Check out the repository.
+2. Set up Python 3.12.
+3. Install the root `requirements.txt` file.
+4. Compile-check the Python files.
+5. Run `modal deploy modal_app.py`.
 
-You can also deploy locally after authenticating the Modal CLI:
+You can also run the workflow manually from the GitHub Actions tab, or deploy locally:
 
 ```bash
 python -m pip install -r requirements.txt
 modal deploy modal_app.py
 ```
 
-The deploy output contains the public `.modal.run` dashboard URL. Open it in a browser, then sign in with `URC_API_TOKEN`.
+The deploy output contains the dashboard URL. Open it and sign in using the `URC_API_TOKEN` value.
 
-The first deploy builds the common renderer image (Node.js, Chromium/Playwright, Python and FFmpeg), so the first image build is larger than subsequent deploys.
+## CPU and GPU rendering
 
-## 3. How storage and cleanup work
+- CPU jobs use a Modal Sandbox with 4 CPU cores and 8 GiB memory, then Remotion uses its software rendering/encoding path.
+- GPU jobs request the selected Modal GPU. Remotion uses Chromium's GPU-capable browser mode and requests hardware encoding when available (`if-possible`). If a compatible hardware encoder is unavailable, Remotion can fall back to software encoding.
+- A GPU reservation does not guarantee that every effect or every part of a composition runs faster. The largest gains are usually in GPU-accelerated 3D/WebGL rendering and supported video encoding paths.
+- Actual GPU types and capacity depend on the Modal workspace and region.
 
-A persistent Modal Volume named **`urc-render-store`** is created automatically and mounted at `/data` in the dashboard and orchestration functions.
+The Sandbox has a 24-hour maximum lifetime in this starter deployment. A 90-second, 5-minute or 30-minute composition is not cut off at 45 seconds; it renders to its declared Remotion duration unless you explicitly override it. The job still has to finish within the 24-hour Sandbox lifetime; a long video may take longer to render than its playback duration.
 
-For each job:
+## Storage and cleanup
 
-1. A ZIP upload is temporarily saved under `/data/jobs/<job-id>/source.zip`, or a Git URL is stored as job metadata.
-2. The orchestrator provisions a new Modal Sandbox.
-3. ZIP files are copied into that Sandbox, or the public GitHub repository is cloned there.
-4. The project is extracted, dependencies are installed and the selected engine renders `/tmp/urc/output.mp4` inside the Sandbox.
-5. The MP4 is transferred back in 16 MiB parts and saved as `/data/jobs/<job-id>/output.mp4`.
-6. The uploaded ZIP is deleted, and the Sandbox is terminated. A cloned repository and installed dependencies disappear with that Sandbox.
-7. The MP4 and the small job record remain in the persistent Modal Volume until you delete the job from the dashboard.
+A Modal Volume named `urc-render-store` is mounted at `/data` in the dashboard/orchestration container.
 
-**The output is not stored in a temporary Sandbox.** It remains in the Modal Volume and can be downloaded whenever the dashboard is available. Modal Volume storage is persistent, but it is not unlimited or free; monitor your Modal storage usage and delete old outputs you no longer need.
+For each render:
 
-## 4. Project configuration
+- An uploaded ZIP is temporarily written to `/data/jobs/<job-id>/source.zip`.
+- The ZIP is copied into the disposable Sandbox, or a public GitHub repo is cloned inside it.
+- The project, npm dependencies, Remotion bundle and working output are kept inside the Sandbox while the job runs.
+- The final MP4 is transferred in bounded chunks to `/data/jobs/<job-id>/output.mp4`.
+- The source ZIP is deleted and the Sandbox is terminated in the worker's `finally` block. This removes the cloned project and installed dependencies too.
+- The MP4 and job record remain in the Modal Volume until the user deletes the job in the dashboard.
 
-Place a `render.config.json` in the root of the project ZIP/repository. The UI settings are used as defaults; project config can define framework-specific details.
+The Modal Volume is persistent but not unlimited; monitor usage and delete old output videos you no longer need.
 
-### Playwright / Three.js / HTML
+## Current first-release limits
 
-```json
-{
-  "engine": "playwright",
-  "entrypoint": "index.html",
-  "duration_seconds": 45,
-  "fps": 30,
-  "width": 1920,
-  "height": 1080,
-  "initial_wait_ms": 1000
-}
-```
-
-The Playwright adapter can capture ordinary HTML/CSS animations by seeking Web Animations API animations frame by frame. Three.js scenes that use their own `requestAnimationFrame` loop, internal clock or physics simulation should expose a deterministic frame hook on `window`:
-
-```js
-// Install this in your project's browser entrypoint.
-// The renderer calls it once for every output frame.
-window.__URC_RENDER_FRAME__ = async ({ frame, fps, timeMs, time }) => {
-  // Set your scene clock to `time` (seconds), update animation mixers,
-  // update camera/object state, and render one frame synchronously.
-  animationMixer.setTime(time);
-  renderer.render(scene, camera);
-};
-```
-
-The exact body depends on your Three.js scene. The hook must update the scene for the supplied time without relying on real elapsed wall-clock time. This is what makes repeated renders deterministic.
-
-For a development server, you may add:
-
-```json
-{
-  "engine": "playwright",
-  "start_command": "npm run dev -- --host 0.0.0.0 --port 4173",
-  "entrypoint": "index.html",
-  "duration_seconds": 45
-}
-```
-
-If no `start_command` is supplied, the runner uses `npm run dev` when available; otherwise it runs `npm run build` (if present) and serves `dist`, `build`, `out` or the project directory as static files.
-
-Optional `audio_file` may point to an audio file inside the project. It is muxed into the rendered browser video.
-
-### Remotion
-
-```json
-{
-  "engine": "remotion",
-  "remotion": {
-    "entrypoint": "src/index.ts",
-    "composition_id": "Main"
-  }
-}
-```
-
-The project must include its normal Remotion packages, including the Remotion CLI (`@remotion/cli`) and compatible `remotion` dependencies. The renderer runs `npx --no-install remotion render` with the selected dimensions, FPS, duration and H.264 output settings. The composition ID is required because a non-interactive cloud worker cannot select a composition from a prompt.
-
-### FFmpeg
-
-Either include an executable `render.sh` in the project root or define a command:
-
-```json
-{
-  "engine": "ffmpeg",
-  "ffmpeg_command": "ffmpeg -y -i input.mp4 -vf scale=1920:1080 -c:v libx264 -preset veryfast -pix_fmt yuv420p \"$URC_OUTPUT_PATH\""
-}
-```
-
-`URC_PROJECT_DIR` and `URC_OUTPUT_PATH` are set for the command. The command should write its final MP4 to `$URC_OUTPUT_PATH`. A most-recent MP4 inside the project is accepted as a fallback, but writing to the supplied path is recommended.
-
-For NVIDIA hardware encoding, your FFmpeg command can use an available encoder such as `h264_nvenc`. Hardware codecs are dependent on the FFmpeg build and GPU type; GPU selection does not automatically make every filter or encoder GPU-accelerated.
-
-## 5. Current first-release limits
-
-- ZIP uploads: maximum 1 GiB in this starter build.
-- Git source: public GitHub HTTPS repositories only. Private repositories and other Git hosts are not enabled yet.
+- ZIP upload: maximum 1 GiB.
+- Git source: public GitHub HTTPS repositories only; private repositories are not enabled.
+- Renderer: Remotion projects only.
 - Output: MP4 / H.264.
-- Resolution: 320×240 through 3840×2160.
-- FPS: 1–60.
-- Duration setting: 1–900 seconds.
-- CPU sandbox request: 4 CPU cores and 8 GiB memory.
-- GPU choices exposed in the dashboard: T4, L4, A10G, A100 and H100. Actual access depends on Modal workspace eligibility and availability.
-- The initial UI uses a single shared dashboard access token. It is suitable for a private personal tool, not a public multi-user SaaS without user accounts, per-user quotas, rate limits and storage isolation.
+- Optional output override: 320–3840 px width, 240–2160 px height, 1–120 FPS.
+- Optional duration override: 1–86,400 seconds. Blank means use the Remotion composition duration.
+- Sandbox runtime: up to 24 hours per job.
+- GPU choices shown: T4, L4, A10G, A100 and H100; actual access depends on Modal workspace eligibility and availability.
+- Dashboard authentication: one shared private token. Add per-user authentication, quotas and storage isolation before exposing it as a public multi-user service.
 
-## 6. Security notes
+## Security notes
 
-User repositories and ZIPs contain executable code. They are run in a disposable Modal Sandbox, not in the dashboard/API container. The dashboard access secret and Modal API credentials are **not** passed into the Sandbox. Sandboxes need outbound network access for GitHub, npm, pip and remote assets in this first release. Before opening this to untrusted public users, add a restrictive Modal Sandbox outbound policy, per-user authentication and quotas, archive scanning, upload rate limits and stricter project/network controls.
+ZIPs and Git repositories contain executable code. They are executed only in disposable Modal Sandboxes, not in the dashboard/API container. The Modal API credentials and dashboard access secret are not injected into project Sandboxes. The first release allows Sandboxes outbound network access for cloning, npm installs and remote media assets. Before accepting untrusted public users, add stricter outbound network policies, per-user auth and quotas, archive scanning, upload rate limits and resource controls.
 
-## 7. Troubleshooting
+## Troubleshooting
 
-- **Dashboard says access is not configured:** create `urc-dashboard-auth` with the `URC_API_TOKEN` key in the same Modal environment, then redeploy.
-- **Git clone fails:** confirm the repository is public and the URL uses `https://github.com/owner/repository`.
-- **Remotion composition not found:** check `remotion.composition_id` and `remotion.entrypoint` in `render.config.json`.
-- **Three.js renders a frozen or incorrect frame:** add `window.__URC_RENDER_FRAME__` and make your scene time deterministic.
-- **Chromium fails with GPU mode:** try CPU mode first; GPU-backed browser rendering depends on Chromium's selected graphics backend and the GPU driver exposed to the Sandbox.
-- **FFmpeg command cannot find input files:** use paths relative to the project root or absolute paths under `URC_PROJECT_DIR`.
-- **Video storage grows:** delete completed jobs from the dashboard. This removes their MP4 and job metadata from the persistent Volume.
+- **"This is not a Remotion project":** the ZIP/repository must contain the Remotion app's `package.json` and `remotion` dependency.
+- **"Remotion dependencies could not be resolved":** install `remotion`, `@remotion/bundler` and `@remotion/renderer` at the same exact version.
+- **Multiple composition IDs:** add `remotion.composition_id` to `render.config.json`.
+- **Composition not found:** ensure the configured ID exactly matches the `<Composition id="...">` in the Remotion root.
+- **Missing entry point:** set `remotion.entrypoint` to the correct file, relative to the configured project root.
+- **Three.js/WebGL blank output:** use React Three Fiber with `@remotion/three`'s `<ThreeCanvas>` and Remotion's frame-driven animation hooks. See the linked Remotion 3D guide.
+- **GPU render fails:** try CPU to separate project problems from GPU/driver availability; then check Modal GPU access and the configured `gl_renderer`.
+- **Output storage grows:** delete completed jobs from the dashboard; this deletes the MP4 and its job record from the persistent Volume.
 
-## 8. References
+## Official references
 
-- Modal GitHub Actions deployment: https://modal.com/docs/guide/useful-snippets
+- Modal deployment from GitHub Actions: https://modal.com/docs/guide/useful-snippets
 - Modal Sandboxes: https://modal.com/docs/sdk/py/latest/Sandbox
 - Modal Volumes: https://modal.com/docs/sdk/py/latest/Volume
-- Remotion CLI rendering: https://www.remotion.dev/docs/cli/render
+- Remotion server-side rendering: https://www.remotion.dev/docs/ssr
+- Remotion `bundle()`: https://www.remotion.dev/docs/bundler/bundle
+- Remotion `getCompositions()`: https://www.remotion.dev/docs/renderer/get-compositions
+- Remotion `renderMedia()`: https://www.remotion.dev/docs/renderer/render-media
+- Remotion Three.js integration: https://www.remotion.dev/docs/three

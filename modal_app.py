@@ -20,8 +20,7 @@ APP_NAME = "universal-render-cloud"
 DATA_ROOT = Path("/data")
 JOBS_ROOT = DATA_ROOT / "jobs"
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024  # 1 GiB; adjust to your Modal/web upload limits.
-MAX_DURATION_SECONDS = 900
-VALID_ENGINES = {"auto", "playwright", "remotion", "ffmpeg"}
+MAX_DURATION_SECONDS = 86_400  # Modal Sandbox maximum lifetime; otherwise Remotion uses composition metadata.
 VALID_GPUS = {"T4", "L4", "A10G", "A100", "H100"}
 
 app = modal.App(APP_NAME)
@@ -38,32 +37,57 @@ api_image = (
     )
 )
 
-# A single, reusable renderer image. Each user project still runs in its own
-# disposable Sandbox; this image only supplies the common rendering toolchain.
+# One project renderer: the official Remotion Node.js renderer. FFmpeg is used
+# internally by Remotion for media encoding; there is no separate FFmpeg job path.
 renderer_image = (
     modal.Image.from_registry("node:22-bookworm")
     .apt_install(
         "ca-certificates",
         "curl",
         "git",
-        "ffmpeg",
+        "build-essential",
         "python3",
-        "python3-venv",
-        "python3-pip",
         "unzip",
         "xz-utils",
+        "libnss3",
+        "libglib2.0-0",
+        "libgtk-3-0",
+        "libdbus-1-3",
+        "libx11-6",
+        "libx11-xcb1",
+        "libxcb1",
+        "libxext6",
+        "libxrender1",
+        "libxi6",
+        "libxtst6",
+        "libxss1",
+        "libatk1.0-0",
+        "libatk-bridge2.0-0",
+        "libcups2",
+        "libxkbcommon0",
+        "libxcomposite1",
+        "libxdamage1",
+        "libxfixes3",
+        "libxrandr2",
+        "libgbm1",
+        "libasound2",
+        "libpango-1.0-0",
+        "libcairo2",
+        "libatspi2.0-0",
+        "libdrm2",
+        "libxshmfence1",
+        "fonts-liberation",
+        "fonts-noto-color-emoji",
     )
-    .run_commands(
-        "python3 -m venv /opt/urc-venv && /opt/urc-venv/bin/pip install --no-cache-dir --upgrade pip playwright",
-        "/opt/urc-venv/bin/python -m playwright install --with-deps chromium",
-        "mkdir -p /opt/urc /workspace",
+    .run_commands("mkdir -p /opt/urc /workspace")
+    .add_local_file(
+        str(Path(__file__).parent / "renderer" / "runner.py"),
+        remote_path="/opt/urc/runner.py",
+        copy=True,
     )
-    # Bake the entire renderer package into the Sandbox image. Using a directory
-    # (rather than a single file mount) keeps the source layout explicit and
-    # ensures the worker entrypoint exists in every disposable Sandbox.
-    .add_local_dir(
-        str((Path(__file__).resolve().parent / "renderer").resolve()),
-        remote_path="/root/renderer",
+    .add_local_file(
+        str(Path(__file__).parent / "renderer" / "remotion-render.cjs"),
+        remote_path="/opt/urc/remotion-render.cjs",
         copy=True,
     )
 )
@@ -91,15 +115,27 @@ def read_job(job_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="Could not read job record")
 
 
-def write_job(job: dict[str, Any], *, commit: bool = True) -> None:
+def _write_job_file(job: dict[str, Any]) -> None:
     directory = job_dir(job["id"])
     directory.mkdir(parents=True, exist_ok=True)
     job["updated_at"] = utc_now()
     temporary = directory / "job.json.tmp"
     temporary.write_text(json.dumps(job, ensure_ascii=False, indent=2), "utf-8")
     temporary.replace(directory / "job.json")
+
+
+def write_job(job: dict[str, Any], *, commit: bool = True) -> None:
+    """Synchronous helper for Modal worker functions."""
+    _write_job_file(job)
     if commit:
         store.commit()
+
+
+async def write_job_async(job: dict[str, Any], *, commit: bool = True) -> None:
+    """Async helper for FastAPI routes to avoid blocking Modal Volume calls."""
+    _write_job_file(job)
+    if commit:
+        await store.commit.aio()
 
 
 def require_auth(authorization: str | None = Header(default=None)) -> None:
@@ -145,29 +181,31 @@ def validate_repo_url(repo_url: str) -> str:
 
 
 def validate_options(
-    engine: str,
     compute: str,
     gpu_type: str,
-    width: int,
-    height: int,
-    fps: int,
-    duration_seconds: int,
+    width: int | None,
+    height: int | None,
+    fps: int | None,
+    duration_seconds: int | None,
 ) -> None:
-    if engine not in VALID_ENGINES:
-        raise HTTPException(status_code=400, detail="Unsupported rendering engine")
     if compute not in {"cpu", "gpu"}:
         raise HTTPException(status_code=400, detail="Compute must be CPU or GPU")
     if compute == "gpu" and gpu_type not in VALID_GPUS:
         raise HTTPException(status_code=400, detail="Unsupported GPU type")
-    if not (320 <= width <= 3840 and 240 <= height <= 2160):
-        raise HTTPException(status_code=400, detail="Resolution must be between 320×240 and 3840×2160")
-    if not (1 <= fps <= 60):
-        raise HTTPException(status_code=400, detail="FPS must be between 1 and 60")
-    if not (1 <= duration_seconds <= MAX_DURATION_SECONDS):
-        raise HTTPException(status_code=400, detail=f"Duration must be between 1 and {MAX_DURATION_SECONDS} seconds")
+    if width is not None and not (320 <= width <= 3840):
+        raise HTTPException(status_code=400, detail="Width must be between 320 and 3840 pixels")
+    if height is not None and not (240 <= height <= 2160):
+        raise HTTPException(status_code=400, detail="Height must be between 240 and 2160 pixels")
+    if fps is not None and not (1 <= fps <= 120):
+        raise HTTPException(status_code=400, detail="FPS must be between 1 and 120")
+    if duration_seconds is not None and not (1 <= duration_seconds <= MAX_DURATION_SECONDS):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Duration override must be between 1 and {MAX_DURATION_SECONDS} seconds; leave it blank to use the composition's duration.",
+        )
 
 
-def new_job(
+async def new_job(
     *,
     name: str,
     source_type: Literal["zip", "git"],
@@ -185,13 +223,14 @@ def new_job(
         "stage": "Queued",
         "progress": 0,
         "message": "Waiting for a Modal rendering worker",
-        "engine": options["engine"],
+        "engine": "remotion",
         "compute": options["compute"],
         "gpu_type": options["gpu_type"] if options["compute"] == "gpu" else None,
-        "width": options["width"],
-        "height": options["height"],
-        "fps": options["fps"],
-        "duration_seconds": options["duration_seconds"],
+        "width": options.get("width"),
+        "height": options.get("height"),
+        "fps": options.get("fps"),
+        "duration_seconds": None,
+        "requested_duration_seconds": options.get("duration_seconds"),
         "created_at": now,
         "updated_at": now,
         "logs": [],
@@ -202,7 +241,7 @@ def new_job(
         "error": None,
     }
     (JOBS_ROOT / job_id).mkdir(parents=True, exist_ok=True)
-    write_job(job)
+    await write_job_async(job)
     return job
 
 
@@ -210,13 +249,12 @@ class RepoJobRequest(BaseModel):
     repo_url: str = Field(min_length=10, max_length=500)
     branch: str | None = Field(default=None, max_length=120)
     name: str | None = Field(default=None, max_length=120)
-    engine: str = "auto"
     compute: str = "cpu"
     gpu_type: str = "T4"
-    width: int = 1920
-    height: int = 1080
-    fps: int = 30
-    duration_seconds: int = 45
+    width: int | None = None
+    height: int | None = None
+    fps: int | None = None
+    duration_seconds: int | None = None
 
 
 @web.get("/", response_class=HTMLResponse)
@@ -232,7 +270,7 @@ async def health() -> dict[str, str]:
 
 @web.get("/api/jobs")
 async def list_jobs(_: None = Depends(require_auth)) -> dict[str, Any]:
-    store.reload()
+    await store.reload.aio()
     jobs: list[dict[str, Any]] = []
     if JOBS_ROOT.exists():
         for folder in JOBS_ROOT.iterdir():
@@ -248,33 +286,31 @@ async def list_jobs(_: None = Depends(require_auth)) -> dict[str, Any]:
 
 @web.get("/api/jobs/{job_id}")
 async def get_job(job_id: str, _: None = Depends(require_auth)) -> dict[str, Any]:
-    store.reload()
+    await store.reload.aio()
     return read_job(job_id)
 
 
 @web.post("/api/jobs/upload")
 async def upload_job(
     file: UploadFile = File(...),
-    engine: str = Form("auto"),
     compute: str = Form("cpu"),
     gpu_type: str = Form("T4"),
-    width: int = Form(1920),
-    height: int = Form(1080),
-    fps: int = Form(30),
-    duration_seconds: int = Form(45),
+    width: int | None = Form(None),
+    height: int | None = Form(None),
+    fps: int | None = Form(None),
+    duration_seconds: int | None = Form(None),
     _: None = Depends(require_auth),
 ) -> dict[str, Any]:
-    validate_options(engine, compute, gpu_type, width, height, fps, duration_seconds)
+    validate_options(compute, gpu_type, width, height, fps, duration_seconds)
     original_name = clean_name(file.filename or "project.zip")
     if not original_name.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Upload a .zip project archive")
 
-    job = new_job(
+    job = await new_job(
         name=Path(original_name).stem,
         source_type="zip",
         source_name=original_name,
         options={
-            "engine": engine,
             "compute": compute,
             "gpu_type": gpu_type,
             "width": width,
@@ -299,12 +335,12 @@ async def upload_job(
         if not zipfile.is_zipfile(destination):
             raise HTTPException(status_code=400, detail="The uploaded file is not a valid ZIP archive")
         job["upload_bytes"] = bytes_written
-        write_job(job)
-        run_job.spawn(job["id"])
+        await write_job_async(job)
+        await run_job.spawn.aio(job["id"])
         return {"job": job}
     except Exception:
         shutil.rmtree(job_dir(job["id"]), ignore_errors=True)
-        store.commit()
+        await store.commit.aio()
         raise
     finally:
         await file.close()
@@ -317,7 +353,6 @@ async def create_repo_job(
 ) -> dict[str, Any]:
     repo_url = validate_repo_url(payload.repo_url)
     validate_options(
-        payload.engine,
         payload.compute,
         payload.gpu_type,
         payload.width,
@@ -329,12 +364,11 @@ async def create_repo_job(
     if branch and (branch.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_./-]{1,120}", branch)):
         raise HTTPException(status_code=400, detail="Branch name contains unsupported characters")
     repo_name = repo_url.rsplit("/", 1)[-1].removesuffix(".git")
-    job = new_job(
+    job = await new_job(
         name=payload.name or repo_name,
         source_type="git",
         source_name=repo_name,
         options={
-            "engine": payload.engine,
             "compute": payload.compute,
             "gpu_type": payload.gpu_type,
             "width": payload.width,
@@ -345,14 +379,14 @@ async def create_repo_job(
     )
     job["repo_url"] = repo_url
     job["branch"] = branch or None
-    write_job(job)
-    run_job.spawn(job["id"])
+    await write_job_async(job)
+    await run_job.spawn.aio(job["id"])
     return {"job": job}
 
 
 @web.post("/api/jobs/{job_id}/cancel")
 async def cancel_job(job_id: str, _: None = Depends(require_auth)) -> dict[str, Any]:
-    store.reload()
+    await store.reload.aio()
     job = read_job(job_id)
     if job.get("status") in {"completed", "failed", "cancelled"}:
         return {"job": job}
@@ -360,20 +394,20 @@ async def cancel_job(job_id: str, _: None = Depends(require_auth)) -> dict[str, 
     job["status"] = "cancelling"
     job["stage"] = "Cancelling"
     job["message"] = "Cancellation requested"
-    write_job(job)
+    await write_job_async(job)
     sandbox_id = job.get("sandbox_id")
     if sandbox_id:
         try:
-            modal.Sandbox.from_id(sandbox_id).terminate()
+            await modal.Sandbox.from_id(sandbox_id).terminate.aio()
         except Exception as exc:  # Worker will also see/record termination.
             job.setdefault("logs", []).append(f"Cancel request: {type(exc).__name__}: {exc}")
-            write_job(job)
+            await write_job_async(job)
     return {"job": job}
 
 
 @web.get("/api/jobs/{job_id}/download")
 async def download_job(job_id: str, _: None = Depends(require_auth)) -> FileResponse:
-    store.reload()
+    await store.reload.aio()
     job = read_job(job_id)
     output = job_dir(job_id) / "output.mp4"
     if job.get("status") != "completed" or not output.is_file():
@@ -388,7 +422,7 @@ async def download_job(job_id: str, _: None = Depends(require_auth)) -> FileResp
 
 @web.delete("/api/jobs/{job_id}")
 async def delete_job(job_id: str, _: None = Depends(require_auth)) -> dict[str, str]:
-    store.reload()
+    await store.reload.aio()
     job_dir_path = job_dir(job_id)
     if not job_dir_path.exists():
         raise HTTPException(status_code=404, detail="Job not found")
@@ -396,7 +430,7 @@ async def delete_job(job_id: str, _: None = Depends(require_auth)) -> dict[str, 
     if existing_job.get("status") in {"queued", "preparing", "rendering", "cancelling"}:
         raise HTTPException(status_code=409, detail="Cancel the active job before deleting it")
     shutil.rmtree(job_dir_path, ignore_errors=True)
-    store.commit()
+    await store.commit.aio()
     return {"status": "deleted", "id": job_id}
 
 
@@ -427,7 +461,7 @@ def transfer_output_from_sandbox(sandbox: modal.Sandbox, job_id: str) -> Path:
     split_process = sandbox.exec(
         "bash",
         "-lc",
-        "mkdir -p /tmp/urc/chunks && split -b 16m /tmp/urc/output.mp4 /tmp/urc/chunks/part_",
+        "mkdir -p /tmp/urc/chunks && split -a 6 -b 16m /tmp/urc/output.mp4 /tmp/urc/chunks/part_",
     )
     if split_process.wait() != 0:
         raise RuntimeError("Could not split the rendered video for transfer")
@@ -464,7 +498,7 @@ def transfer_output_from_sandbox(sandbox: modal.Sandbox, job_id: str) -> Path:
 @app.function(
     image=api_image,
     volumes={"/data": store},
-    timeout=6 * 60 * 60,
+    timeout=24 * 60 * 60,
     max_containers=10,
 )
 def run_job(job_id: str) -> None:
@@ -486,7 +520,7 @@ def run_job(job_id: str) -> None:
             "name": f"urc-{job_id[:12]}",
             "cpu": 4,
             "memory": 8192,
-            "timeout": 4 * 60 * 60,
+            "timeout": 24 * 60 * 60,
             "workdir": "/workspace",
         }
         if job["compute"] == "gpu":
@@ -505,40 +539,40 @@ def run_job(job_id: str) -> None:
             "source_type": job["source_type"],
             "repo_url": job.get("repo_url"),
             "branch": job.get("branch"),
-            "engine": job["engine"],
+            "engine": "remotion",
             "compute": job["compute"],
             "gpu_type": job.get("gpu_type"),
             "width": job["width"],
             "height": job["height"],
             "fps": job["fps"],
-            "duration_seconds": job["duration_seconds"],
+            "duration_seconds": job.get("requested_duration_seconds"),
         }
         sandbox.filesystem.write_text(json.dumps(request), "/tmp/urc-request.json")
         update_job(
             job_id,
             status="rendering",
-            stage="Detecting framework",
+            stage="Preparing Remotion project",
             progress=6,
-            message="Detecting the project and preparing its renderer",
+            message="Checking dependencies and preparing the Remotion renderer",
         )
 
-        # Fail early with a precise diagnostic if the image was built without
-        # the renderer source, instead of surfacing a confusing exec error.
         preflight = sandbox.exec(
-            "bash", "-lc",
-            "test -s /root/renderer/runner.py && /opt/urc-venv/bin/python --version",
-            workdir="/workspace", text=True,
+            "bash",
+            "-lc",
+            "test -s /opt/urc/runner.py && test -s /opt/urc/remotion-render.cjs && python3 -m py_compile /opt/urc/runner.py",
+            workdir="/workspace",
+            text=True,
         )
         if preflight.wait() != 0:
             raise RuntimeError(
-                "Renderer image is missing /root/renderer/runner.py. "
-                "Redeploy the latest repository so the renderer directory is baked into the Sandbox image."
+                "The Remotion worker files are missing from the Sandbox image. "
+                "Check that renderer/runner.py and renderer/remotion-render.cjs are included in the deployment."
             )
 
         process = sandbox.exec(
             "bash",
             "-lc",
-            "/opt/urc-venv/bin/python /root/renderer/runner.py /tmp/urc-request.json 2>&1",
+            "python3 /opt/urc/runner.py /tmp/urc-request.json 2>&1",
             workdir="/workspace",
             text=True,
             bufsize=1,
@@ -565,6 +599,9 @@ def run_job(job_id: str) -> None:
                     )
                     if event.get("engine"):
                         current["detected_engine"] = event["engine"]
+                    for metadata_key in ("composition_id", "width", "height", "fps", "duration_seconds", "duration_frames", "frame_count"):
+                        if event.get(metadata_key) is not None:
+                            current[metadata_key] = event[metadata_key]
                     if event.get("log"):
                         append_log(current, str(event["log"]))
                     write_job(current)

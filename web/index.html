@@ -72,7 +72,7 @@
         <div class="rounded-3xl border border-line glass p-5 shadow-glow sm:p-6">
           <div class="flex items-start justify-between gap-4">
             <div><p class="text-xs font-semibold uppercase tracking-[.2em] text-mint">New render</p><h2 class="mt-2 text-2xl font-semibold tracking-tight">Create a rendering job</h2><p class="mt-2 text-sm text-slate-400">Choose a project source and configure the output.</p></div>
-            <span class="rounded-xl bg-violet/10 px-3 py-2 text-xs text-violet">One dashboard · 3 engines</span>
+            <span class="rounded-xl bg-violet/10 px-3 py-2 text-xs text-violet">One dashboard · one renderer</span>
           </div>
 
           <div class="mt-6 grid grid-cols-2 rounded-xl border border-line bg-ink p-1">
@@ -95,21 +95,22 @@
               <p class="text-xs leading-5 text-slate-500">This release clones public GitHub repositories. Private repositories and other Git hosts are not enabled yet.</p>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div><label class="mb-2 block text-xs font-medium text-slate-300" for="engine">Rendering engine</label><select id="engine" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option value="auto">Automatic detection</option><option value="playwright">Playwright · HTML / Three.js / Canvas</option><option value="remotion">Remotion · official renderer</option><option value="ffmpeg">FFmpeg · custom pipeline</option></select></div>
-              <div><label class="mb-2 block text-xs font-medium text-slate-300" for="compute">Compute</label><select id="compute" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option value="cpu">CPU</option><option value="gpu">GPU</option></select></div>
+            <div>
+              <label class="mb-2 block text-xs font-medium text-slate-300" for="compute">Rendering compute</label>
+              <select id="compute" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option value="cpu">CPU</option><option value="gpu">GPU (Remotion + Chromium GPU path)</option></select>
+              <p class="mt-1 text-[11px] text-slate-500">Remotion is the only project renderer. GPU hardware encoding is used when available; otherwise Remotion falls back to software encoding.</p>
             </div>
             <div id="gpu-row" class="hidden"><label class="mb-2 block text-xs font-medium text-slate-300" for="gpu-type">GPU type</label><select id="gpu-type" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option>T4</option><option>L4</option><option>A10G</option><option>A100</option><option>H100</option></select><p class="mt-1 text-[11px] text-slate-500">Availability and pricing depend on your Modal workspace and region.</p></div>
 
             <div class="border-t border-line pt-5">
               <div class="mb-3 flex items-center justify-between"><p class="text-xs font-semibold uppercase tracking-[.18em] text-slate-400">Output settings</p><span class="text-[11px] text-slate-500">MP4 · H.264</span></div>
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="width">Width</label><input id="width" type="number" min="320" max="3840" value="1920" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="height">Height</label><input id="height" type="number" min="240" max="2160" value="1080" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="fps">FPS</label><select id="fps" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option>24</option><option selected>30</option><option>50</option><option>60</option></select></div>
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="duration">Seconds</label><input id="duration" type="number" min="1" max="900" value="45" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
+                <div><label class="mb-2 block text-[11px] text-slate-400" for="width">Width</label><input id="width" type="number" min="320" max="3840" placeholder="Project default" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
+                <div><label class="mb-2 block text-[11px] text-slate-400" for="height">Height</label><input id="height" type="number" min="240" max="2160" placeholder="Project default" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
+                <div><label class="mb-2 block text-[11px] text-slate-400" for="fps">FPS</label><input id="fps" type="number" min="1" max="120" placeholder="Project default" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
+                <div><label class="mb-2 block text-[11px] text-slate-400" for="duration">Seconds (optional)</label><input id="duration" type="number" min="1" max="86400" placeholder="Use composition" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
               </div>
-              <p class="mt-2 text-[11px] leading-5 text-slate-500">Remotion projects should provide a composition ID in render.config.json. For deterministic Three.js scenes, expose a frame-control hook; see the included project README.</p>
+              <p class="mt-2 text-[11px] leading-5 text-slate-500">Leave these fields blank to use the composition's own settings. Duration is detected automatically from Remotion, so there is no default 45-second cutoff. For multiple compositions, set the composition ID in render.config.json.</p>
             </div>
 
             <div id="form-error" class="hidden rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"></div>
@@ -119,13 +120,12 @@
 
         <div class="space-y-5">
           <div class="rounded-3xl border border-line glass p-5 sm:p-6">
-            <div class="flex items-center justify-between"><div><p class="text-xs font-semibold uppercase tracking-[.2em] text-violet">Rendering pipeline</p><h2 class="mt-2 text-xl font-semibold">One app. Three engines.</h2></div><span class="text-2xl text-violet">⌘</span></div>
+            <div class="flex items-center justify-between"><div><p class="text-xs font-semibold uppercase tracking-[.2em] text-violet">Rendering pipeline</p><h2 class="mt-2 text-xl font-semibold">One app. One renderer.</h2></div><span class="text-2xl text-violet">⌘</span></div>
             <div class="mt-5 space-y-3">
-              <div class="flex items-center gap-3 rounded-2xl border border-line bg-ink/65 p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-400/10 text-sky-300">◉</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">Playwright + Chromium</div><div class="mt-0.5 text-xs text-slate-500">HTML, CSS, Three.js, Canvas and web scenes</div></div><span class="text-[10px] text-slate-500">WEB</span></div>
-              <div class="flex items-center gap-3 rounded-2xl border border-line bg-ink/65 p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet/10 text-violet">✳</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">Official Remotion renderer</div><div class="mt-0.5 text-xs text-slate-500">React-based programmatic video projects</div></div><span class="text-[10px] text-slate-500">REACT</span></div>
-              <div class="flex items-center gap-3 rounded-2xl border border-line bg-ink/65 p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-400/10 text-orange-300">▣</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">Native FFmpeg</div><div class="mt-0.5 text-xs text-slate-500">Custom commands, filters and encoding</div></div><span class="text-[10px] text-slate-500">MEDIA</span></div>
+              <div class="flex items-center gap-3 rounded-2xl border border-mint/20 bg-mint/[.04] p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-mint/10 text-xl text-mint">✳</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">Official Remotion renderer</div><div class="mt-0.5 text-xs text-slate-500">React, motion graphics, SVG, Canvas, video, audio and 3D with React Three Fiber / @remotion/three</div></div><span class="text-[10px] text-mint">ONLY</span></div>
+              <div class="flex items-center gap-3 rounded-2xl border border-line bg-ink/65 p-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-400/10 text-orange-300">▣</span><div class="min-w-0 flex-1"><div class="text-sm font-semibold">FFmpeg (internal to Remotion)</div><div class="mt-0.5 text-xs text-slate-500">Remotion uses FFmpeg internally for final video encoding; it is not a separate project engine.</div></div><span class="text-[10px] text-slate-500">ENCODE</span></div>
             </div>
-            <div class="mt-5 rounded-2xl border border-mint/15 bg-mint/[.045] p-4"><div class="flex items-center gap-2 text-sm font-semibold text-mint"><span>◇</span> Disposable project environments</div><p class="mt-2 text-xs leading-5 text-slate-400">Each job runs in an isolated Modal Sandbox. Temporary source files are removed after rendering; completed videos are kept in persistent storage.</p></div>
+            <div class="mt-5 rounded-2xl border border-mint/15 bg-mint/[.045] p-4"><div class="flex items-center gap-2 text-sm font-semibold text-mint"><span>◇</span> Disposable project environments</div><p class="mt-2 text-xs leading-5 text-slate-400">Each Remotion project runs in an isolated Modal Sandbox. Temporary source files are removed after rendering; completed MP4 videos are kept in persistent storage.</p></div>
           </div>
 
           <div class="rounded-3xl border border-line glass p-5 sm:p-6">
@@ -225,13 +225,12 @@
 
   function readOptions() {
     return {
-      engine: $('engine').value,
       compute: $('compute').value,
       gpu_type: $('gpu-type').value,
-      width: Number($('width').value),
-      height: Number($('height').value),
-      fps: Number($('fps').value),
-      duration_seconds: Number($('duration').value)
+      width: $('width').value.trim() ? Number($('width').value) : null,
+      height: $('height').value.trim() ? Number($('height').value) : null,
+      fps: $('fps').value.trim() ? Number($('fps').value) : null,
+      duration_seconds: $('duration').value.trim() ? Number($('duration').value) : null
     };
   }
   $('render-form').addEventListener('submit', async (event) => {
@@ -243,7 +242,7 @@
       if (activeSource === 'upload') {
         if (!selectedFile) throw new Error('Choose a project ZIP file first.');
         const form = new FormData(); form.append('file', selectedFile);
-        Object.entries(options).forEach(([key, value]) => form.append(key, String(value)));
+        Object.entries(options).forEach(([key, value]) => { if (value !== null) form.append(key, String(value)); });
         data = await api('/api/jobs/upload', { method: 'POST', body: form });
         selectedFile = null; $('zip-file').value = ''; $('file-label').textContent = 'Drop your project ZIP here'; $('file-hint').textContent = 'or click to browse · ZIP up to 1 GiB';
       } else {
@@ -266,7 +265,7 @@
   }
   function jobCard(job) {
     const active = ['queued', 'preparing', 'rendering', 'cancelling'].includes(job.status);
-    const engine = job.detected_engine || job.engine || 'auto';
+    const engine = 'Remotion';
     const source = job.source_type === 'git' ? 'GitHub' : 'ZIP upload';
     const progress = Math.max(0, Math.min(100, Number(job.progress || 0)));
     const logs = (job.logs || []).slice(-8).map(line => `<div class="whitespace-pre-wrap break-words">${esc(line)}</div>`).join('') || '<div class="text-slate-600">No logs yet.</div>';
@@ -274,7 +273,7 @@
       <div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="truncate text-base font-semibold">${esc(job.name)}</div><div class="mt-1 text-xs text-slate-500">${esc(source)} · ${esc(engine)} · ${esc(job.compute?.toUpperCase())}${job.gpu_type ? ' · ' + esc(job.gpu_type) : ''}</div></div><span class="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${statusStyle(job.status)}">${esc(job.status)}</span></div>
       <div class="mt-5 flex items-end justify-between gap-3"><div><div class="text-xs text-slate-400">${esc(job.stage || 'Queued')}</div><div class="mt-1 text-sm font-medium">${esc(job.message || '')}</div></div><div class="text-2xl font-semibold tabular-nums ${job.status === 'completed' ? 'text-mint' : 'text-slate-200'}">${progress}%</div></div>
       <div class="progress-track mt-3 h-2 overflow-hidden rounded-full"><div class="h-full rounded-full bg-gradient-to-r from-teal-300 to-mint transition-all duration-500" style="width:${progress}%"></div></div>
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500"><span>${job.width || 1920}×${job.height || 1080} · ${job.fps || 30} FPS · ${job.duration_seconds || 45}s</span><span>${new Date(job.updated_at || job.created_at).toLocaleString()}</span></div>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500"><span>${job.width && job.height ? `${job.width}×${job.height}` : 'Project dimensions'} · ${job.fps ? `${job.fps} FPS` : 'Project FPS'} · ${job.duration_seconds ? `${Number(job.duration_seconds).toFixed(1)}s` : 'Project duration'}</span><span>${new Date(job.updated_at || job.created_at).toLocaleString()}</span></div>
       ${job.error ? `<div class="mt-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs leading-5 text-rose-200">${esc(job.error)}</div>` : ''}
       <details class="mt-4"><summary class="cursor-pointer list-none text-xs font-medium text-slate-400 hover:text-white">View worker logs <span class="float-right">⌄</span></summary><div class="log-scroll mt-3 rounded-xl border border-line bg-ink p-3 font-mono text-[10px] leading-5 text-slate-400">${logs}</div></details>
       <div class="mt-4 flex flex-wrap gap-2">

@@ -1,0 +1,5 @@
+{
+  "remotion": {
+    "entrypoint": "src/index.ts"
+  }
+}
