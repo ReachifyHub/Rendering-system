@@ -1,323 +1,1240 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b1020" />
-  <title>Universal Render Cloud</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: { colors: { ink: '#0b1020', panel: '#111a2c', line: '#243149', mint: '#8df0c4', violet: '#a99cff' }, boxShadow: { glow: '0 18px 70px rgba(0,0,0,.32)' } } } };
-  </script>
-  <style>
-    :root { color-scheme: dark; }
-    body { background: radial-gradient(1100px 600px at 85% -10%, rgba(119,97,255,.14), transparent 58%), radial-gradient(900px 500px at -10% 10%, rgba(45,212,191,.10), transparent 50%), #0b1020; }
-    .glass { background: rgba(17,26,44,.82); backdrop-filter: blur(16px); }
-    .progress-track { background: rgba(148,163,184,.15); }
-    .drop-active { border-color: #8df0c4 !important; background: rgba(141,240,196,.07) !important; }
-    input, select { color-scheme: dark; }
-    .log-scroll { max-height: 220px; overflow: auto; }
-    ::selection { background: rgba(141,240,196,.25); }
-  </style>
-</head>
-<body class="min-h-screen text-slate-100 antialiased">
-  <div id="login" class="min-h-screen flex items-center justify-center p-5">
-    <div class="w-full max-w-md rounded-3xl border border-line bg-panel/90 p-7 shadow-glow">
-      <div class="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-mint/10 text-mint text-2xl">◈</div>
-      <p class="text-xs font-semibold uppercase tracking-[.23em] text-mint">Universal Render Cloud</p>
-      <h1 class="mt-3 text-3xl font-semibold tracking-tight">Your render farm, in a browser.</h1>
-      <p class="mt-3 text-sm leading-6 text-slate-400">Enter the dashboard access token configured in your Modal secret. Your token stays in this browser session.</p>
-      <form id="login-form" class="mt-7 space-y-3">
-        <label class="block text-xs font-medium text-slate-300" for="token-input">Dashboard access token</label>
-        <input id="token-input" type="password" autocomplete="current-password" required placeholder="Paste URC_API_TOKEN" class="w-full rounded-xl border border-line bg-ink px-4 py-3 text-sm outline-none transition focus:border-mint" />
-        <p id="login-error" class="hidden text-xs text-rose-300"></p>
-        <button class="w-full rounded-xl bg-mint px-4 py-3 text-sm font-semibold text-ink transition hover:bg-emerald-200">Open dashboard</button>
-      </form>
-      <p class="mt-6 text-xs text-slate-500">The rendering workers never receive this dashboard token.</p>
-    </div>
-  </div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Universal Render Cloud — Modal Remotion Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-canvas: #090d16;
+        --bg-surface: #111827;
+        --bg-elevated: #162032;
+        --bg-input: #0b1220;
+        --border-subtle: #1f2937;
+        --border-strong: #334155;
+        --text-primary: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --text-muted: #64748b;
+        --accent: #38bdf8;
+        --accent-hover: #0ea5e9;
+        --accent-fg: #031525;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      }
 
-  <div id="app" class="hidden">
-    <header class="sticky top-0 z-30 border-b border-line/80 bg-ink/80 backdrop-blur-xl">
-      <div class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-mint/10 text-xl text-mint">◈</div>
-          <div>
-            <div class="font-semibold tracking-tight">Universal Render Cloud</div>
-            <div class="text-[11px] text-slate-500">Modal-powered rendering workspace</div>
-          </div>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.5;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .topbar {
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--bg-surface);
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 13px;
+        font-family: var(--font-mono);
+      }
+
+      .brand-title {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .brand-sub {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .shell {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 430px minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      @media (max-width: 1080px) {
+        .shell {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+
+      .panel-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .panel-title {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0;
+      }
+
+      .panel-body {
+        padding: 20px;
+      }
+
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        background: var(--bg-input);
+        padding: 4px;
+        border-radius: 8px;
+        border: 1px solid var(--border-subtle);
+        margin-bottom: 18px;
+      }
+
+      .tab-btn {
+        border: 0;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 9px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .tab-btn.active {
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        border: 1px solid var(--border-strong);
+      }
+
+      .field {
+        margin-bottom: 14px;
+      }
+
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
+      }
+
+      input[type='text'],
+      input[type='url'],
+      input[type='password'],
+      select,
+      textarea {
+        width: 100%;
+        background: var(--bg-input);
+        color: var(--text-primary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 7px;
+        padding: 9px 11px;
+        font-size: 13px;
+        font-family: var(--font-sans);
+        outline: none;
+        transition: border-color 0.15s ease;
+      }
+
+      textarea {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        resize: vertical;
+        min-height: 68px;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        border-color: var(--accent);
+      }
+
+      .dropzone {
+        border: 1.5px dashed var(--border-strong);
+        background: var(--bg-input);
+        border-radius: 8px;
+        padding: 24px 16px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+
+      .dropzone.dragover {
+        border-color: var(--accent);
+        background: rgba(56, 189, 248, 0.06);
+      }
+
+      .dropzone-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 4px;
+      }
+
+      .dropzone-sub {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .file-chip {
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 7px;
+        border: 1px solid transparent;
+        padding: 10px 16px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        width: 100%;
+        background: var(--accent);
+        color: var(--accent-fg);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        background: var(--bg-elevated);
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+
+      .btn-danger {
+        background: rgba(239, 68, 68, 0.1);
+        border-color: rgba(239, 68, 68, 0.35);
+        color: #fca5a5;
+        padding: 7px 12px;
+        font-size: 12px;
+      }
+
+      .alert {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 7px;
+        font-size: 12px;
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        background: rgba(239, 68, 68, 0.1);
+        color: #fecaca;
+      }
+
+      .progress-track {
+        height: 7px;
+        width: 100%;
+        border-radius: 999px;
+        background: var(--bg-input);
+        border: 1px solid var(--border-subtle);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: var(--accent);
+        transition: width 0.25s ease;
+      }
+
+      .progress-fill.completed {
+        background: var(--success);
+      }
+
+      .progress-fill.failed {
+        background: var(--danger);
+      }
+
+      .workspace-col {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .jobs-list {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .job-row {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border-subtle);
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) 120px 140px 100px;
+        gap: 14px;
+        align-items: center;
+        cursor: pointer;
+        transition: background 0.12s ease;
+      }
+
+      @media (max-width: 760px) {
+        .job-row {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+      }
+
+      .job-row:last-child {
+        border-bottom: 0;
+      }
+
+      .job-row:hover {
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .job-row.selected {
+        background: var(--bg-elevated);
+      }
+
+      .job-name {
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .job-meta {
+        font-size: 12px;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .status-text {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .status-queued {
+        color: var(--text-secondary);
+      }
+      .status-running {
+        color: var(--accent);
+      }
+      .status-completed {
+        color: var(--success);
+      }
+      .status-failed {
+        color: var(--danger);
+      }
+
+      .inspector-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 20px;
+      }
+
+      @media (max-width: 1220px) {
+        .inspector-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stats-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 16px 0;
+      }
+
+      @media (max-width: 720px) {
+        .stats-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .stat-box {
+        background: var(--bg-input);
+        border: 1px solid var(--border-subtle);
+        border-radius: 7px;
+        padding: 10px 12px;
+      }
+
+      .stat-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .stat-value {
+        margin-top: 3px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .log-box {
+        background: var(--bg-input);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 12px;
+        height: 230px;
+        overflow: auto;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        line-height: 1.55;
+        color: #cbd5e1;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .video-frame {
+        background: #03050a;
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .video-frame video {
+        width: 100%;
+        max-height: 440px;
+        background: #000;
+        display: block;
+      }
+
+      .video-placeholder {
+        padding: 48px 16px;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+
+      .contract-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      @media (max-width: 760px) {
+        .contract-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .code-block {
+        background: var(--bg-input);
+        border: 1px solid var(--border-subtle);
+        border-radius: 7px;
+        padding: 12px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: #e2e8f0;
+        overflow-x: auto;
+        margin: 8px 0 0;
+        white-space: pre;
+      }
+
+      .empty-state {
+        padding: 40px 20px;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">URC</div>
+        <div>
+          <div class="brand-title">Universal Render Cloud</div>
+          <div class="brand-sub">Modal Remotion Renderer — @remotion/renderer on NVIDIA T4 GPU &amp; CPU</div>
         </div>
-        <div class="flex items-center gap-3">
-          <span class="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-slate-400 sm:flex"><span class="h-1.5 w-1.5 rounded-full bg-mint"></span> API connected</span>
-          <button id="logout" class="rounded-lg border border-line px-3 py-2 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white">Sign out</button>
+      </div>
+      <div class="topbar-actions">
+        <div id="tokenBox" class="hidden" style="display: flex; align-items: center; gap: 6px">
+          <input
+            id="tokenInput"
+            type="password"
+            placeholder="URC Access Token"
+            style="width: 180px; padding: 6px 10px; font-size: 12px"
+          />
+          <button id="saveTokenBtn" class="btn btn-secondary" type="button">Save</button>
         </div>
+        <button id="tokenBtn" class="btn btn-secondary hidden" type="button">Access Token</button>
+        <button id="refreshBtn" class="btn btn-secondary" type="button">Refresh Queue</button>
       </div>
     </header>
 
-    <main class="mx-auto max-w-7xl px-5 py-8 lg:px-8 lg:py-10">
-      <section class="mb-9 grid gap-6 lg:grid-cols-[1.4fr_.6fr] lg:items-end">
-        <div>
-          <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-mint/20 bg-mint/5 px-3 py-1 text-[11px] font-medium tracking-wide text-mint"><span class="h-1.5 w-1.5 rounded-full bg-mint"></span> RENDER WITHOUT LOCAL LIMITS</div>
-          <h1 class="max-w-3xl text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-5xl">Turn any supported project into a <span class="text-mint">finished video.</span></h1>
-          <p class="mt-4 max-w-2xl text-sm leading-7 text-slate-400">Upload a ZIP or connect a public GitHub repository. The platform prepares your Remotion project, renders it on a CPU or GPU worker, and stores the finished video separately.</p>
+    <main class="shell">
+      <!-- Left Column: Job Submission -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">New Render Job</h2>
+          <span class="mono" style="font-size: 11px; color: var(--text-muted)">H.264 MP4</span>
         </div>
-        <div class="grid grid-cols-3 gap-2">
-          <div class="rounded-2xl border border-line bg-panel/70 p-3"><div class="text-xl font-semibold">01</div><div class="mt-1 text-[11px] text-slate-500">Upload</div></div>
-          <div class="rounded-2xl border border-line bg-panel/70 p-3"><div class="text-xl font-semibold">02</div><div class="mt-1 text-[11px] text-slate-500">Render</div></div>
-          <div class="rounded-2xl border border-line bg-panel/70 p-3"><div class="text-xl font-semibold">03</div><div class="mt-1 text-[11px] text-slate-500">Download</div></div>
-        </div>
-      </section>
-
-      <section class="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,.95fr)]">
-        <div class="rounded-3xl border border-line glass p-5 shadow-glow sm:p-6">
-          <div class="flex items-start justify-between gap-4">
-            <div><p class="text-xs font-semibold uppercase tracking-[.2em] text-mint">New render</p><h2 class="mt-2 text-2xl font-semibold tracking-tight">Create a rendering job</h2><p class="mt-2 text-sm text-slate-400">Choose a project source and configure the output.</p></div>
-            <span class="rounded-xl bg-violet/10 px-3 py-2 text-xs text-violet">One dashboard · Remotion</span>
+        <div class="panel-body">
+          <div class="tabs" role="tablist">
+            <button id="tabZip" class="tab-btn active" type="button" data-mode="zip">Project ZIP</button>
+            <button id="tabGithub" class="tab-btn" type="button" data-mode="github">GitHub Repo</button>
           </div>
 
-          <div class="mt-6 grid grid-cols-2 rounded-xl border border-line bg-ink p-1">
-            <button id="tab-upload" class="source-tab rounded-lg bg-slate-700/80 px-3 py-2.5 text-sm font-medium text-white">ZIP upload</button>
-            <button id="tab-repo" class="source-tab rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 hover:text-white">GitHub repository</button>
-          </div>
-
-          <form id="render-form" class="mt-5 space-y-5">
-            <div id="upload-panel" class="source-panel">
-              <input id="zip-file" type="file" accept=".zip,application/zip" class="hidden" />
-              <button type="button" id="dropzone" class="group flex min-h-40 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-600 bg-ink/70 px-5 py-7 text-center transition hover:border-mint/70 hover:bg-mint/[.03]">
-                <span class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-mint/10 text-2xl text-mint">↑</span>
-                <span id="file-label" class="text-sm font-semibold">Drop your project ZIP here</span>
-                <span id="file-hint" class="mt-1 text-xs text-slate-500">or click to browse · ZIP up to 1 GiB</span>
-              </button>
-            </div>
-            <div id="repo-panel" class="source-panel hidden space-y-3">
-              <div><label class="mb-2 block text-xs font-medium text-slate-300" for="repo-url">Public GitHub repository URL</label><input id="repo-url" type="url" placeholder="https://github.com/owner/project" class="w-full rounded-xl border border-line bg-ink px-4 py-3 text-sm outline-none transition focus:border-mint" /></div>
-              <div><label class="mb-2 block text-xs font-medium text-slate-300" for="repo-branch">Branch (optional)</label><input id="repo-branch" type="text" placeholder="main" class="w-full rounded-xl border border-line bg-ink px-4 py-3 text-sm outline-none transition focus:border-mint" /></div>
-              <p class="text-xs leading-5 text-slate-500">Public GitHub repositories are supported. Private repositories and other Git hosts are not enabled yet.</p>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div><label class="mb-2 block text-xs font-medium text-slate-300" for="engine-fixed">Rendering engine</label><div id="engine-fixed" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm text-slate-200">Remotion · official renderer</div></div>
-              <div><label class="mb-2 block text-xs font-medium text-slate-300" for="compute">Compute</label><select id="compute" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option value="cpu">CPU</option><option value="gpu">GPU</option></select></div>
-            </div>
-            <div id="gpu-row" class="hidden"><label class="mb-2 block text-xs font-medium text-slate-300" for="gpu-type">GPU type</label><select id="gpu-type" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option>T4</option><option>L4</option><option>A10G</option><option>A100</option><option>H100</option></select><p class="mt-1 text-[11px] text-slate-500">Availability and pricing depend on your Modal workspace and region.</p></div>
-
-            <div class="border-t border-line pt-5">
-              <div class="mb-3 flex items-center justify-between"><p class="text-xs font-semibold uppercase tracking-[.18em] text-slate-400">Output settings</p><span class="text-[11px] text-slate-500">MP4 · H.264</span></div>
-              <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="width">Width</label><input id="width" type="number" min="320" max="3840" placeholder="Composition" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="height">Height</label><input id="height" type="number" min="240" max="2160" placeholder="Composition" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="fps">FPS</label><select id="fps" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint"><option value="">Composition</option><option>24</option><option>30</option><option>50</option><option>60</option></select></div>
-                <div><label class="mb-2 block text-[11px] text-slate-400" for="duration">Seconds</label><input id="duration" type="number" min="1" max="86400" placeholder="Auto" class="w-full rounded-xl border border-line bg-ink px-3 py-3 text-sm outline-none focus:border-mint" /></div>
+          <form id="renderForm">
+            <!-- ZIP Input -->
+            <div id="zipSection">
+              <div class="field">
+                <label for="zipInput">Remotion Project Archive (.zip)</label>
+                <div id="dropzone" class="dropzone" tabindex="0">
+                  <div class="dropzone-title">Drop your project .zip here or click to browse</div>
+                  <div class="dropzone-sub">Include package.json, render.config.json, public/ and src/ (max 250 MB)</div>
+                  <input id="zipInput" type="file" accept=".zip,application/zip" class="hidden" />
+                </div>
+                <div id="selectedFileChip" class="file-chip hidden">
+                  <span id="selectedFileName" class="mono"></span>
+                  <button id="clearFileBtn" class="btn btn-secondary" type="button" style="padding: 3px 8px">Clear</button>
+                </div>
               </div>
-              <p class="mt-2 text-[11px] leading-5 text-slate-500">Leave Width, Height, FPS and Seconds blank to use the Remotion composition metadata. For multiple compositions, set composition_id in render.config.json.</p>
             </div>
 
-            <div id="form-error" class="hidden rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"></div>
-            <button id="submit-button" type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-mint px-5 py-3.5 text-sm font-bold text-ink transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-50"><span>Start cloud render</span><span aria-hidden="true">↗</span></button>
+            <!-- GitHub Input -->
+            <div id="githubSection" class="hidden">
+              <div class="field">
+                <label for="repoUrl">GitHub Repository URL (Public HTTPS)</label>
+                <input
+                  id="repoUrl"
+                  type="url"
+                  placeholder="https://github.com/username/remotion-project"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field">
+                <label for="repoBranch">Branch (Optional)</label>
+                <input id="repoBranch" type="text" placeholder="main" autocomplete="off" />
+              </div>
+            </div>
+
+            <!-- Shared Options -->
+            <div class="field-row">
+              <div class="field">
+                <label for="computeTarget">Compute Engine</label>
+                <select id="computeTarget">
+                  <option value="gpu" selected>Modal GPU (NVIDIA T4)</option>
+                  <option value="cpu">Modal CPU (8 vCPU)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fpsOverride">Frame Rate</label>
+                <select id="fpsOverride">
+                  <option value="0" selected>Composition Native</option>
+                  <option value="30">30 FPS</option>
+                  <option value="60">60 FPS</option>
+                  <option value="24">24 FPS</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="compositionId">Composition ID (Optional)</label>
+                <input id="compositionId" type="text" placeholder="Auto from render.config.json" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="crfQuality">Quality (CRF)</label>
+                <select id="crfQuality">
+                  <option value="18" selected>CRF 18 — Crisp HD</option>
+                  <option value="15">CRF 15 — Master</option>
+                  <option value="22">CRF 22 — Compact</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="projectSubdir">Subdirectory (Optional)</label>
+              <input id="projectSubdir" type="text" placeholder="Leave blank if package.json is at root" autocomplete="off" />
+            </div>
+
+            <div class="field">
+              <label for="inputProps">Input Props JSON Override (Optional)</label>
+              <textarea id="inputProps" placeholder='{"showCaptions": true}'></textarea>
+            </div>
+
+            <div id="uploadProgressBox" class="field hidden">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px">
+                <span>Uploading archive</span>
+                <span id="uploadPctText" class="mono">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="uploadProgressFill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <button id="submitBtn" class="btn btn-primary" type="submit">Start Cloud Render</button>
+            <div id="formError" class="alert hidden"></div>
           </form>
         </div>
+      </section>
 
-        <div class="space-y-5">
-          <div class="rounded-3xl border border-line glass p-5 sm:p-6">
-            <div class="flex items-center justify-between"><div><p class="text-xs font-semibold uppercase tracking-[.2em] text-violet">Rendering pipeline</p><h2 class="mt-2 text-xl font-semibold">One app. One renderer.</h2></div><span class="text-2xl text-violet">⌘</span></div>
-            <div class="mt-5 rounded-2xl border border-line bg-ink/65 p-4"><div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet/10 text-violet text-xl">✳</span><div><div class="text-sm font-semibold">Official Remotion renderer</div><div class="mt-0.5 text-xs text-slate-500">React-based, frame-accurate video rendering</div></div></div><p class="mt-3 text-xs leading-5 text-slate-400">Chrome is preinstalled in the worker image. CPU jobs use Headless Shell; GPU jobs use Chrome for Testing.</p></div>
-            <div class="mt-5 rounded-2xl border border-mint/15 bg-mint/[.045] p-4"><div class="flex items-center gap-2 text-sm font-semibold text-mint"><span>◇</span> Disposable project environments</div><p class="mt-2 text-xs leading-5 text-slate-400">Each job runs in its own temporary Modal Function workspace. Temporary source files are removed after rendering; completed videos are kept in persistent storage.</p></div>
-          </div>
-
-          <div class="rounded-3xl border border-line glass p-5 sm:p-6">
-            <div class="flex items-center justify-between"><div><p class="text-xs font-semibold uppercase tracking-[.2em] text-slate-500">Storage policy</p><h2 class="mt-2 text-xl font-semibold">Your outputs stay available</h2></div><span class="text-2xl text-mint">⬡</span></div>
-            <div class="mt-4 grid grid-cols-2 gap-3">
-              <div class="rounded-2xl bg-ink/70 p-3"><div class="text-xs text-slate-500">Temporary source</div><div class="mt-1 text-sm font-semibold text-rose-200">Auto deleted</div><div class="mt-1 text-[11px] text-slate-500">After job completion</div></div>
-              <div class="rounded-2xl bg-ink/70 p-3"><div class="text-xs text-slate-500">Rendered MP4</div><div class="mt-1 text-sm font-semibold text-mint">Persistent</div><div class="mt-1 text-[11px] text-slate-500">Until you delete it</div></div>
+      <!-- Right Column: Inspector + Queue + Contract -->
+      <div class="workspace-col">
+        <!-- Active Job Inspector -->
+        <section id="inspectorPanel" class="panel hidden">
+          <div class="panel-header">
+            <div>
+              <div id="inspTitle" class="panel-title">Job Inspector</div>
+              <div id="inspSubtitle" class="job-meta mono"></div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px">
+              <a id="downloadBtn" class="btn btn-secondary hidden" href="#" download>Download MP4</a>
+              <button id="deleteJobBtn" class="btn btn-danger" type="button">Delete</button>
             </div>
           </div>
-        </div>
-      </section>
+          <div class="panel-body">
+            <div class="inspector-grid">
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px">
+                  <span id="inspStageMsg" style="font-size: 13px; font-weight: 600"></span>
+                  <span id="inspPct" class="mono" style="font-size: 13px; font-weight: 600">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div id="inspProgressFill" class="progress-fill" style="width: 0%"></div>
+                </div>
 
-      <section class="mt-10">
-        <div class="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-[.2em] text-mint">Workspace</p><h2 class="mt-2 text-2xl font-semibold tracking-tight">Rendering jobs</h2><p class="mt-1 text-sm text-slate-500">Live status, progress, logs and previous outputs.</p></div><button id="refresh-jobs" class="rounded-xl border border-line px-4 py-2.5 text-xs font-medium text-slate-300 transition hover:border-mint/40 hover:text-white">↻ Refresh</button></div>
-        <div id="jobs-empty" class="rounded-3xl border border-dashed border-line bg-panel/40 px-5 py-12 text-center"><div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 text-2xl text-slate-500">▤</div><p class="mt-4 text-sm font-semibold">No rendering jobs yet</p><p class="mt-1 text-xs text-slate-500">Your submitted projects will appear here.</p></div>
-        <div id="jobs-list" class="grid gap-4 lg:grid-cols-2"></div>
-      </section>
-      <footer class="mt-12 border-t border-line py-6 text-center text-[11px] text-slate-600">Universal Render Cloud · Powered by Modal · Built for project-based video rendering</footer>
-    </main>
-  </div>
+                <div class="stats-strip">
+                  <div class="stat-box">
+                    <div class="stat-label">Composition</div>
+                    <div id="statComp" class="stat-value mono">—</div>
+                  </div>
+                  <div class="stat-box">
+                    <div class="stat-label">Resolution</div>
+                    <div id="statRes" class="stat-value mono">—</div>
+                  </div>
+                  <div class="stat-box">
+                    <div class="stat-label">Frames</div>
+                    <div id="statFrames" class="stat-value mono">—</div>
+                  </div>
+                  <div class="stat-box">
+                    <div class="stat-label">Output Size</div>
+                    <div id="statSize" class="stat-value mono">—</div>
+                  </div>
+                </div>
 
-<script>
-(() => {
-  const $ = (id) => document.getElementById(id);
-  let token = sessionStorage.getItem('urc_token') || '';
-  let activeSource = 'upload';
-  let selectedFile = null;
-  let polling = null;
-  let lastJobs = [];
+                <div id="inspError" class="alert hidden" style="margin-bottom: 12px"></div>
 
-  function authHeaders(extra = {}) { return { ...extra, Authorization: `Bearer ${token}` }; }
-  async function api(path, options = {}) {
-    const response = await fetch(path, { ...options, headers: authHeaders(options.headers || {}) });
-    if (response.status === 401) { logout(); throw new Error('Access token rejected. Sign in again.'); }
-    let data;
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) data = await response.json();
-    else data = await response.text();
-    if (!response.ok) throw new Error(data?.detail || data?.message || `Request failed (${response.status})`);
-    return data;
-  }
-  function showError(message) { $('form-error').textContent = message; $('form-error').classList.remove('hidden'); }
-  function clearError() { $('form-error').classList.add('hidden'); $('form-error').textContent = ''; }
-  function setSource(source) {
-    activeSource = source;
-    $('upload-panel').classList.toggle('hidden', source !== 'upload');
-    $('repo-panel').classList.toggle('hidden', source !== 'repo');
-    $('tab-upload').className = `source-tab rounded-lg px-3 py-2.5 text-sm font-medium ${source === 'upload' ? 'bg-slate-700/80 text-white' : 'text-slate-400 hover:text-white'}`;
-    $('tab-repo').className = `source-tab rounded-lg px-3 py-2.5 text-sm font-medium ${source === 'repo' ? 'bg-slate-700/80 text-white' : 'text-slate-400 hover:text-white'}`;
-    clearError();
-  }
-  function showApp() {
-    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-    fetchJobs();
-    if (polling) clearInterval(polling);
-    polling = setInterval(fetchJobs, 3500);
-  }
-  function logout() {
-    token = ''; sessionStorage.removeItem('urc_token');
-    if (polling) clearInterval(polling);
-    $('app').classList.add('hidden'); $('login').classList.remove('hidden');
-    $('token-input').value = '';
-  }
-  $('login-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    token = $('token-input').value.trim();
-    $('login-error').classList.add('hidden');
-    try {
-      await api('/api/jobs');
-      sessionStorage.setItem('urc_token', token);
-      showApp();
-    } catch (error) {
-      $('login-error').textContent = error.message;
-      $('login-error').classList.remove('hidden');
+                <label style="margin-bottom: 6px">Worker Output Log</label>
+                <pre id="inspLogs" class="log-box">Waiting for worker output...</pre>
+              </div>
+
+              <div class="video-frame">
+                <video id="videoPlayer" controls playsinline class="hidden"></video>
+                <div id="videoPlaceholder" class="video-placeholder">
+                  Rendered MP4 preview will appear here once encoding finishes.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Jobs Queue -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Render Queue</h2>
+            <span id="queueCount" class="mono" style="font-size: 12px; color: var(--text-muted)">0 jobs</span>
+          </div>
+          <div id="jobsList" class="jobs-list">
+            <div class="empty-state">No render jobs submitted yet. Upload a project ZIP or paste a GitHub repo link to begin.</div>
+          </div>
+        </section>
+
+        <!-- URC Contract Reference -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Supported URC Remotion Project Structure</h2>
+          </div>
+          <div class="panel-body">
+            <div class="contract-grid">
+              <div>
+                Projects submitted via ZIP or GitHub are installed cleanly with <span class="mono">npm ci</span> (or
+                <span class="mono">npm install</span>), bundled from <span class="mono">render.config.json</span>, and
+                rendered via <span class="mono">@remotion/renderer</span>.
+                <pre class="code-block">my-animation/
+├── package.json
+├── package-lock.json
+├── render.config.json
+├── public/
+└── src/
+    ├── index.ts
+    └── Root.tsx</pre>
+              </div>
+              <div>
+                Example <span class="mono">render.config.json</span>:
+                <pre class="code-block">{
+  "remotion": {
+    "entrypoint": "src/remotion/index.ts",
+    "composition_id": "HairDryerExplainer",
+    "input_props": {
+      "showCaptions": true
     }
-  });
-  $('logout').addEventListener('click', logout);
-  $('tab-upload').addEventListener('click', () => setSource('upload'));
-  $('tab-repo').addEventListener('click', () => setSource('repo'));
-  $('compute').addEventListener('change', () => $('gpu-row').classList.toggle('hidden', $('compute').value !== 'gpu'));
-  $('dropzone').addEventListener('click', () => $('zip-file').click());
-  $('zip-file').addEventListener('change', () => {
-    selectedFile = $('zip-file').files[0] || null;
-    $('file-label').textContent = selectedFile ? selectedFile.name : 'Drop your project ZIP here';
-    $('file-hint').textContent = selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MiB · ready to upload` : 'or click to browse · ZIP up to 1 GiB';
-  });
-  ['dragenter', 'dragover'].forEach(name => $('dropzone').addEventListener(name, e => { e.preventDefault(); $('dropzone').classList.add('drop-active'); }));
-  ['dragleave', 'drop'].forEach(name => $('dropzone').addEventListener(name, e => { e.preventDefault(); $('dropzone').classList.remove('drop-active'); }));
-  $('dropzone').addEventListener('drop', e => {
-    const file = e.dataTransfer.files[0];
-    if (file && file.name.toLowerCase().endsWith('.zip')) {
-      selectedFile = file;
-      $('file-label').textContent = file.name;
-      $('file-hint').textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MiB · ready to upload`;
-    } else showError('Choose a .zip file.');
-  });
-
-  function readOptions() {
-    return {
-      compute: $('compute').value,
-      gpu_type: $('gpu-type').value,
-      width: $('width').value.trim() ? Number($('width').value) : null,
-      height: $('height').value.trim() ? Number($('height').value) : null,
-      fps: $('fps').value ? Number($('fps').value) : null,
-      duration_seconds: $('duration').value.trim() ? Number($('duration').value) : null
-    };
   }
-  $('render-form').addEventListener('submit', async (event) => {
-    event.preventDefault(); clearError();
-    const button = $('submit-button'); button.disabled = true; button.querySelector('span').textContent = 'Submitting job…';
-    try {
-      const options = readOptions();
-      let data;
-      if (activeSource === 'upload') {
-        if (!selectedFile) throw new Error('Choose a project ZIP file first.');
-        const form = new FormData(); form.append('file', selectedFile);
-        Object.entries(options).forEach(([key, value]) => { if (value !== null) form.append(key, String(value)); });
-        data = await api('/api/jobs/upload', { method: 'POST', body: form });
-        selectedFile = null; $('zip-file').value = ''; $('file-label').textContent = 'Drop your project ZIP here'; $('file-hint').textContent = 'or click to browse · ZIP up to 1 GiB';
-      } else {
-        const repo_url = $('repo-url').value.trim();
-        if (!repo_url) throw new Error('Enter a GitHub repository URL.');
-        data = await api('/api/jobs/repo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo_url, branch: $('repo-branch').value.trim() || null, ...options }) });
-      }
-      await fetchJobs();
-      document.getElementById(data.job.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch (error) { showError(error.message); }
-    finally { button.disabled = false; button.querySelector('span').textContent = 'Start cloud render'; }
-  });
-
-  function esc(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  function statusStyle(status) {
-    if (status === 'completed') return 'border-mint/20 bg-mint/10 text-mint';
-    if (status === 'failed' || status === 'cancelled') return 'border-rose-400/20 bg-rose-400/10 text-rose-200';
-    if (status === 'cancelling') return 'border-amber-300/20 bg-amber-300/10 text-amber-200';
-    return 'border-sky-300/20 bg-sky-300/10 text-sky-200';
-  }
-  function jobCard(job) {
-    const active = ['queued', 'preparing', 'rendering', 'cancelling'].includes(job.status);
-    const engine = job.detected_engine || job.engine || 'auto';
-    const source = job.source_type === 'git' ? 'GitHub' : 'ZIP upload';
-    const progress = Math.max(0, Math.min(100, Number(job.progress || 0)));
-    const logs = (job.logs || []).slice(-8).map(line => `<div class="whitespace-pre-wrap break-words">${esc(line)}</div>`).join('') || '<div class="text-slate-600">No logs yet.</div>';
-    return `<article id="${esc(job.id)}" class="rounded-3xl border border-line glass p-5 shadow-glow transition hover:border-slate-600">
-      <div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="truncate text-base font-semibold">${esc(job.name)}</div><div class="mt-1 text-xs text-slate-500">${esc(source)} · ${esc(engine)} · ${esc(job.compute?.toUpperCase())}${job.gpu_type ? ' · ' + esc(job.gpu_type) : ''}</div></div><span class="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${statusStyle(job.status)}">${esc(job.status)}</span></div>
-      <div class="mt-5 flex items-end justify-between gap-3"><div><div class="text-xs text-slate-400">${esc(job.stage || 'Queued')}</div><div class="mt-1 text-sm font-medium">${esc(job.message || '')}</div></div><div class="text-2xl font-semibold tabular-nums ${job.status === 'completed' ? 'text-mint' : 'text-slate-200'}">${progress}%</div></div>
-      <div class="progress-track mt-3 h-2 overflow-hidden rounded-full"><div class="h-full rounded-full bg-gradient-to-r from-teal-300 to-mint transition-all duration-500" style="width:${progress}%"></div></div>
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500"><span>${job.width || 1920}×${job.height || 1080} · ${job.fps || 30} FPS · ${job.duration_seconds || 45}s</span><span>${new Date(job.updated_at || job.created_at).toLocaleString()}</span></div>
-      ${job.error ? `<div class="mt-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs leading-5 text-rose-200">${esc(job.error)}</div>` : ''}
-      <details class="mt-4"><summary class="cursor-pointer list-none text-xs font-medium text-slate-400 hover:text-white">View worker logs <span class="float-right">⌄</span></summary><div class="log-scroll mt-3 rounded-xl border border-line bg-ink p-3 font-mono text-[10px] leading-5 text-slate-400">${logs}</div></details>
-      <div class="mt-4 flex flex-wrap gap-2">
-        ${job.status === 'completed' ? `<button data-download="${esc(job.id)}" class="rounded-xl bg-mint px-4 py-2.5 text-xs font-bold text-ink hover:bg-emerald-200">↓ Download MP4</button>` : ''}
-        ${active ? `<button data-cancel="${esc(job.id)}" class="rounded-xl border border-amber-300/20 bg-amber-300/5 px-4 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-300/10">Cancel job</button>` : ''}
-        <button data-delete="${esc(job.id)}" class="rounded-xl border border-line px-4 py-2.5 text-xs text-slate-400 hover:border-rose-400/30 hover:text-rose-200">Delete record${job.status === 'completed' ? ' + video' : ''}</button>
+}</pre>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
-    </article>`;
-  }
-  function renderJobs(jobs) {
-    lastJobs = jobs;
-    $('jobs-empty').classList.toggle('hidden', jobs.length > 0);
-    $('jobs-list').innerHTML = jobs.map(jobCard).join('');
-    $('jobs-list').querySelectorAll('[data-download]').forEach(button => button.addEventListener('click', () => downloadJob(button.dataset.download)));
-    $('jobs-list').querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', () => cancelJob(button.dataset.cancel)));
-    $('jobs-list').querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', () => deleteJob(button.dataset.delete)));
-  }
-  async function fetchJobs() {
-    if (!token) return;
-    try { const data = await api('/api/jobs'); renderJobs(data.jobs || []); }
-    catch (error) { console.error(error); }
-  }
-  async function downloadJob(id) {
-    try {
-      const response = await fetch(`/api/jobs/${id}/download`, { headers: authHeaders() });
-      if (!response.ok) throw new Error('Download failed.');
-      const blob = await response.blob(); const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `${(lastJobs.find(j => j.id === id)?.name || 'render')}.mp4`; a.click();
-      URL.revokeObjectURL(url);
-    } catch (error) { alert(error.message); }
-  }
-  async function cancelJob(id) {
-    if (!confirm('Cancel this rendering job?')) return;
-    try { await api(`/api/jobs/${id}/cancel`, { method: 'POST' }); await fetchJobs(); }
-    catch (error) { alert(error.message); }
-  }
-  async function deleteJob(id) {
-    const job = lastJobs.find(j => j.id === id);
-    if (!confirm(`Permanently delete “${job?.name || 'this job'}” and its stored video (if any)?`)) return;
-    try { await api(`/api/jobs/${id}`, { method: 'DELETE' }); await fetchJobs(); }
-    catch (error) { alert(error.message); }
-  }
-  $('refresh-jobs').addEventListener('click', fetchJobs);
+    </main>
 
-  if (token) {
-    api('/api/jobs').then(() => showApp()).catch(() => { sessionStorage.removeItem('urc_token'); token = ''; });
-  }
-})();
-</script>
-</body>
+    <script>
+      (function () {
+        const state = {
+          mode: 'zip',
+          selectedFile: null,
+          jobs: [],
+          selectedJobId: null,
+          pollTimer: null,
+          authToken: sessionStorage.getItem('urc_token') || '',
+          authRequired: false,
+        };
+
+        const el = {
+          tabZip: document.getElementById('tabZip'),
+          tabGithub: document.getElementById('tabGithub'),
+          zipSection: document.getElementById('zipSection'),
+          githubSection: document.getElementById('githubSection'),
+          dropzone: document.getElementById('dropzone'),
+          zipInput: document.getElementById('zipInput'),
+          selectedFileChip: document.getElementById('selectedFileChip'),
+          selectedFileName: document.getElementById('selectedFileName'),
+          clearFileBtn: document.getElementById('clearFileBtn'),
+          repoUrl: document.getElementById('repoUrl'),
+          repoBranch: document.getElementById('repoBranch'),
+          computeTarget: document.getElementById('computeTarget'),
+          fpsOverride: document.getElementById('fpsOverride'),
+          compositionId: document.getElementById('compositionId'),
+          crfQuality: document.getElementById('crfQuality'),
+          projectSubdir: document.getElementById('projectSubdir'),
+          inputProps: document.getElementById('inputProps'),
+          uploadProgressBox: document.getElementById('uploadProgressBox'),
+          uploadPctText: document.getElementById('uploadPctText'),
+          uploadProgressFill: document.getElementById('uploadProgressFill'),
+          submitBtn: document.getElementById('submitBtn'),
+          formError: document.getElementById('formError'),
+          renderForm: document.getElementById('renderForm'),
+          refreshBtn: document.getElementById('refreshBtn'),
+          tokenBtn: document.getElementById('tokenBtn'),
+          tokenBox: document.getElementById('tokenBox'),
+          tokenInput: document.getElementById('tokenInput'),
+          saveTokenBtn: document.getElementById('saveTokenBtn'),
+          queueCount: document.getElementById('queueCount'),
+          jobsList: document.getElementById('jobsList'),
+          inspectorPanel: document.getElementById('inspectorPanel'),
+          inspTitle: document.getElementById('inspTitle'),
+          inspSubtitle: document.getElementById('inspSubtitle'),
+          inspStageMsg: document.getElementById('inspStageMsg'),
+          inspPct: document.getElementById('inspPct'),
+          inspProgressFill: document.getElementById('inspProgressFill'),
+          inspError: document.getElementById('inspError'),
+          inspLogs: document.getElementById('inspLogs'),
+          statComp: document.getElementById('statComp'),
+          statRes: document.getElementById('statRes'),
+          statFrames: document.getElementById('statFrames'),
+          statSize: document.getElementById('statSize'),
+          videoPlayer: document.getElementById('videoPlayer'),
+          videoPlaceholder: document.getElementById('videoPlaceholder'),
+          downloadBtn: document.getElementById('downloadBtn'),
+          deleteJobBtn: document.getElementById('deleteJobBtn'),
+        };
+
+        function formatBytes(bytes) {
+          if (!bytes || bytes <= 0) return '—';
+          if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+          return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function setMode(mode) {
+          state.mode = mode;
+          el.tabZip.classList.toggle('active', mode === 'zip');
+          el.tabGithub.classList.toggle('active', mode === 'github');
+          el.zipSection.classList.toggle('hidden', mode !== 'zip');
+          el.githubSection.classList.toggle('hidden', mode !== 'github');
+          hideError();
+        }
+
+        function showError(msg) {
+          el.formError.textContent = msg;
+          el.formError.classList.remove('hidden');
+        }
+
+        function hideError() {
+          el.formError.textContent = '';
+          el.formError.classList.add('hidden');
+        }
+
+        function setSelectedFile(file) {
+          if (!file) {
+            state.selectedFile = null;
+            el.selectedFileChip.classList.add('hidden');
+            el.zipInput.value = '';
+            return;
+          }
+          if (!file.name.toLowerCase().endsWith('.zip')) {
+            showError('Only .zip project archives are supported.');
+            return;
+          }
+          hideError();
+          state.selectedFile = file;
+          el.selectedFileName.textContent = file.name + ' (' + formatBytes(file.size) + ')';
+          el.selectedFileChip.classList.remove('hidden');
+        }
+
+        function authHeaders() {
+          const headers = {};
+          if (state.authToken) {
+            headers['Authorization'] = 'Bearer ' + state.authToken;
+          }
+          return headers;
+        }
+
+        async function loadConfig() {
+          try {
+            const res = await fetch('/api/config');
+            if (!res.ok) return;
+            const cfg = await res.json();
+            state.authRequired = Boolean(cfg.authRequired);
+            el.tokenBtn.classList.toggle('hidden', !state.authRequired);
+          } catch (_) {}
+        }
+
+        function renderQueue() {
+          el.queueCount.textContent = state.jobs.length + (state.jobs.length === 1 ? ' job' : ' jobs');
+          el.jobsList.replaceChildren();
+
+          if (state.jobs.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.textContent =
+              'No render jobs submitted yet. Upload a project ZIP or paste a GitHub repo link to begin.';
+            el.jobsList.appendChild(empty);
+            return;
+          }
+
+          for (const job of state.jobs) {
+            const row = document.createElement('div');
+            row.className = 'job-row' + (job.jobId === state.selectedJobId ? ' selected' : '');
+            row.addEventListener('click', () => {
+              state.selectedJobId = job.jobId;
+              renderQueue();
+              fetchJobDetail(job.jobId);
+            });
+
+            const col1 = document.createElement('div');
+            const name = document.createElement('div');
+            name.className = 'job-name';
+            name.textContent = job.label || job.jobId;
+            const meta = document.createElement('div');
+            meta.className = 'job-meta mono';
+            meta.textContent =
+              (job.sourceType === 'github' ? 'GitHub' : 'ZIP') +
+              ' · ' +
+              (job.compute === 'cpu' ? 'CPU' : 'T4 GPU') +
+              ' · ' +
+              job.jobId.slice(0, 8);
+            col1.appendChild(name);
+            col1.appendChild(meta);
+
+            const col2 = document.createElement('div');
+            const st = document.createElement('span');
+            st.className = 'status-text status-' + (job.status || 'queued');
+            st.textContent = job.status || 'queued';
+            col2.appendChild(st);
+
+            const col3 = document.createElement('div');
+            const bar = document.createElement('div');
+            bar.className = 'progress-track';
+            const fill = document.createElement('div');
+            fill.className =
+              'progress-fill' +
+              (job.status === 'completed' ? ' completed' : job.status === 'failed' ? ' failed' : '');
+            fill.style.width = String(job.progress || 0) + '%';
+            bar.appendChild(fill);
+            col3.appendChild(bar);
+
+            const col4 = document.createElement('div');
+            col4.className = 'mono';
+            col4.style.fontSize = '12px';
+            col4.style.textAlign = 'right';
+            col4.textContent = String(job.progress || 0) + '%';
+
+            row.appendChild(col1);
+            row.appendChild(col2);
+            row.appendChild(col3);
+            row.appendChild(col4);
+            el.jobsList.appendChild(row);
+          }
+        }
+
+        function renderInspector(job) {
+          if (!job) {
+            el.inspectorPanel.classList.add('hidden');
+            return;
+          }
+          el.inspectorPanel.classList.remove('hidden');
+          el.inspTitle.textContent = job.label || 'Job Inspector';
+          el.inspSubtitle.textContent =
+            job.jobId + ' · ' + (job.compute === 'cpu' ? 'Modal CPU (8 vCPU)' : 'Modal NVIDIA T4 GPU');
+
+          el.inspStageMsg.textContent = job.stageMessage || job.stage || job.status;
+          const pct = job.progress || 0;
+          el.inspPct.textContent = String(pct) + '%';
+          el.inspProgressFill.style.width = String(pct) + '%';
+          el.inspProgressFill.className =
+            'progress-fill' +
+            (job.status === 'completed' ? ' completed' : job.status === 'failed' ? ' failed' : '');
+
+          el.statComp.textContent = job.compositionId || 'Auto';
+          el.statRes.textContent =
+            job.width && job.height ? job.width + 'x' + job.height + ' @ ' + (job.fps || '?') + 'fps' : '—';
+          el.statFrames.textContent = job.totalFrames
+            ? String(job.renderedFrames || (job.status === 'completed' ? job.totalFrames : 0)) +
+              ' / ' +
+              String(job.totalFrames)
+            : '—';
+          el.statSize.textContent = formatBytes(job.outputBytes);
+
+          if (job.error) {
+            el.inspError.textContent = job.error;
+            el.inspError.classList.remove('hidden');
+          } else {
+            el.inspError.textContent = '';
+            el.inspError.classList.add('hidden');
+          }
+
+          if (job.logs) {
+            el.inspLogs.textContent = job.logs;
+            el.inspLogs.scrollTop = el.inspLogs.scrollHeight;
+          } else {
+            el.inspLogs.textContent = 'Waiting for worker logs...';
+          }
+
+          if (job.status === 'completed') {
+            const videoSrc = '/api/jobs/' + encodeURIComponent(job.jobId) + '/video';
+            if (el.videoPlayer.getAttribute('data-job') !== job.jobId) {
+              el.videoPlayer.setAttribute('data-job', job.jobId);
+              el.videoPlayer.src = videoSrc;
+            }
+            el.videoPlayer.classList.remove('hidden');
+            el.videoPlaceholder.classList.add('hidden');
+            el.downloadBtn.href = videoSrc + '?download=1';
+            el.downloadBtn.classList.remove('hidden');
+          } else {
+            el.videoPlayer.removeAttribute('src');
+            el.videoPlayer.removeAttribute('data-job');
+            el.videoPlayer.classList.add('hidden');
+            el.videoPlaceholder.classList.remove('hidden');
+            el.downloadBtn.classList.add('hidden');
+          }
+        }
+
+        async function fetchJobs() {
+          try {
+            const res = await fetch('/api/jobs');
+            if (!res.ok) return;
+            const data = await res.json();
+            state.jobs = data.jobs || [];
+            if (!state.selectedJobId && state.jobs.length > 0) {
+              state.selectedJobId = state.jobs[0].jobId;
+            }
+            renderQueue();
+            if (state.selectedJobId) {
+              await fetchJobDetail(state.selectedJobId);
+            }
+            schedulePolling();
+          } catch (_) {}
+        }
+
+        async function fetchJobDetail(jobId) {
+          try {
+            const res = await fetch('/api/jobs/' + encodeURIComponent(jobId));
+            if (res.status === 404) {
+              state.selectedJobId = null;
+              renderInspector(null);
+              return;
+            }
+            if (!res.ok) return;
+            const job = await res.json();
+            renderInspector(job);
+          } catch (_) {}
+        }
+
+        function schedulePolling() {
+          if (state.pollTimer) clearTimeout(state.pollTimer);
+          const hasActive = state.jobs.some((j) => j.status === 'queued' || j.status === 'running');
+          const delay = hasActive ? 2500 : 12000;
+          state.pollTimer = setTimeout(fetchJobs, delay);
+        }
+
+        function submitZipWithProgress(formData) {
+          return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/jobs/zip');
+            if (state.authToken) {
+              xhr.setRequestHeader('Authorization', 'Bearer ' + state.authToken);
+            }
+            xhr.upload.onprogress = (evt) => {
+              if (evt.lengthComputable) {
+                const pct = Math.round((evt.loaded / evt.total) * 100);
+                el.uploadPctText.textContent = pct + '%';
+                el.uploadProgressFill.style.width = pct + '%';
+              }
+            };
+            xhr.onload = () => {
+              try {
+                const body = JSON.parse(xhr.responseText || '{}');
+                if (xhr.status >= 200 && xhr.status < 300) {
+                  resolve(body);
+                } else {
+                  reject(new Error(body.detail || 'Upload failed (' + xhr.status + ')'));
+                }
+              } catch {
+                reject(new Error('Upload failed (' + xhr.status + ')'));
+              }
+            };
+            xhr.onerror = () => reject(new Error('Network error while uploading ZIP'));
+            el.uploadProgressBox.classList.remove('hidden');
+            xhr.send(formData);
+          });
+        }
+
+        el.tabZip.addEventListener('click', () => setMode('zip'));
+        el.tabGithub.addEventListener('click', () => setMode('github'));
+
+        el.dropzone.addEventListener('click', () => el.zipInput.click());
+        el.dropzone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            el.zipInput.click();
+          }
+        });
+        el.dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          el.dropzone.classList.add('dragover');
+        });
+        el.dropzone.addEventListener('dragleave', () => el.dropzone.classList.remove('dragover'));
+        el.dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          el.dropzone.classList.remove('dragover');
+          if (e.dataTransfer?.files?.[0]) setSelectedFile(e.dataTransfer.files[0]);
+        });
+        el.zipInput.addEventListener('change', () => {
+          if (el.zipInput.files?.[0]) setSelectedFile(el.zipInput.files[0]);
+        });
+        el.clearFileBtn.addEventListener('click', () => setSelectedFile(null));
+
+        el.refreshBtn.addEventListener('click', fetchJobs);
+
+        el.tokenBtn.addEventListener('click', () => {
+          el.tokenInput.value = state.authToken || '';
+          el.tokenBox.classList.toggle('hidden');
+          if (!el.tokenBox.classList.contains('hidden')) {
+            el.tokenInput.focus();
+          }
+        });
+
+        el.saveTokenBtn.addEventListener('click', () => {
+          state.authToken = el.tokenInput.value.trim();
+          sessionStorage.setItem('urc_token', state.authToken);
+          el.tokenBox.classList.add('hidden');
+        });
+
+        el.deleteJobBtn.addEventListener('click', async () => {
+          if (!state.selectedJobId) return;
+          const res = await fetch('/api/jobs/' + encodeURIComponent(state.selectedJobId), {
+            method: 'DELETE',
+            headers: authHeaders(),
+          });
+          if (res.ok) {
+            state.selectedJobId = null;
+            renderInspector(null);
+            await fetchJobs();
+          } else if (res.status === 401) {
+            showError('Access token required to delete jobs. Click "Access Token" in the header.');
+          }
+        });
+
+        el.renderForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          hideError();
+
+          const propsVal = el.inputProps.value.trim();
+          if (propsVal) {
+            try {
+              const parsed = JSON.parse(propsVal);
+              if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                showError('Input Props must be a JSON object.');
+                return;
+              }
+            } catch (err) {
+              showError('Invalid Input Props JSON: ' + err.message);
+              return;
+            }
+          }
+
+          el.submitBtn.disabled = true;
+          try {
+            let createdJob;
+            if (state.mode === 'zip') {
+              if (!state.selectedFile) {
+                throw new Error('Please choose a .zip project archive first.');
+              }
+              const fd = new FormData();
+              fd.append('file', state.selectedFile);
+              fd.append('subdir', el.projectSubdir.value.trim());
+              fd.append('composition_id', el.compositionId.value.trim());
+              fd.append('compute', el.computeTarget.value);
+              fd.append('fps', el.fpsOverride.value);
+              fd.append('crf', el.crfQuality.value);
+              fd.append('input_props', propsVal);
+              createdJob = await submitZipWithProgress(fd);
+              setSelectedFile(null);
+            } else {
+              const repoUrl = el.repoUrl.value.trim();
+              if (!repoUrl.startsWith('https://github.com/')) {
+                throw new Error('Enter a valid public GitHub URL starting with https://github.com/');
+              }
+              const res = await fetch('/api/jobs/github', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...authHeaders(),
+                },
+                body: JSON.stringify({
+                  repo_url: repoUrl,
+                  branch: el.repoBranch.value.trim(),
+                  subdir: el.projectSubdir.value.trim(),
+                  composition_id: el.compositionId.value.trim(),
+                  compute: el.computeTarget.value,
+                  fps: Number(el.fpsOverride.value) || 0,
+                  crf: Number(el.crfQuality.value) || 18,
+                  input_props: propsVal,
+                }),
+              });
+              const body = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(body.detail || 'Failed to queue GitHub render job');
+              }
+              createdJob = body;
+            }
+
+            state.selectedJobId = createdJob.jobId;
+            await fetchJobs();
+          } catch (err) {
+            showError(err.message || 'Submission failed');
+          } finally {
+            el.submitBtn.disabled = false;
+            el.uploadProgressBox.classList.add('hidden');
+            el.uploadPctText.textContent = '0%';
+            el.uploadProgressFill.style.width = '0%';
+          }
+        });
+
+        loadConfig();
+        fetchJobs();
+      })();
+    </script>
+  </body>
 </html>
